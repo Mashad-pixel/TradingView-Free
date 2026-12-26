@@ -11,6 +11,8 @@ import {
   Plug,
   Search,
   ShieldAlert,
+  Sun,
+  Moon,
   TrendingDown,
   TrendingUp,
   Upload,
@@ -33,6 +35,8 @@ interface Props {
   onOpenDeskSettings?: () => void;
   onAuthChanged?: () => void;
   onSubmitCommand?: (query: string) => void;
+  theme?: 'dark' | 'light';
+  onToggleTheme?: () => void;
 }
 
 interface StreamDef {
@@ -139,6 +143,8 @@ export const HaloSuiteView: React.FC<Props> = ({
   onOpenDeskSettings,
   onAuthChanged,
   onSubmitCommand,
+  theme = 'dark',
+  onToggleTheme,
 }) => {
   const [subView, setSubView] = useState<HaloSubView>(initialView);
   const [authMode, setAuthMode] = useState<'signup' | 'signin'>('signup');
@@ -516,6 +522,17 @@ export const HaloSuiteView: React.FC<Props> = ({
         </div>
 
         <div className="flex items-center gap-2.5 sm:gap-3">
+          {onToggleTheme && (
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              title={theme === 'dark' ? 'Switch to Light Mode (Eclipse)' : 'Switch to Dark Mode (Eclipse)'}
+              aria-label="Toggle light and dark theme"
+              className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/15 border border-white/10 text-zinc-200 flex items-center justify-center transition backdrop-blur-md"
+            >
+              {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {

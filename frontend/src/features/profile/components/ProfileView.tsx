@@ -56,6 +56,8 @@ interface Props {
   sessionsCount: number;
   profileUpdateReq?: ProfileUpdateRequest | null;
   profileNavReq?: ProfileNavRequest | null;
+  theme?: 'dark' | 'light';
+  onChangeTheme?: (next: 'dark' | 'light') => void;
   onOpenSettings: () => void;
   onOpenSessions: () => void;
   onOpenData: () => void;
@@ -81,6 +83,8 @@ export const ProfileView: React.FC<Props> = ({
   sessionsCount,
   profileUpdateReq = null,
   profileNavReq = null,
+  theme: propTheme,
+  onChangeTheme,
   onOpenSettings,
   onOpenSessions,
   onOpenData,
@@ -99,13 +103,23 @@ export const ProfileView: React.FC<Props> = ({
   const [email, setEmail] = useState(saved.email || 'trader@tradingview2.app');
   const [username, setUsername] = useState(saved.username || 'trader');
   const [timezone, setTimezone] = useState('New York (UTC-05:00)');
-  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+  const [localTheme, setLocalTheme] = useState<'dark' | 'light'>(() => {
     try {
       return window.localStorage.getItem('tradingview2_theme') === 'light' ? 'light' : 'dark';
     } catch {
       return 'dark';
     }
   });
+  const theme = propTheme ?? localTheme;
+  const applyTheme = (next: 'dark' | 'light') => {
+    setLocalTheme(next);
+    if (onChangeTheme) {
+      onChangeTheme(next);
+    } else {
+      document.documentElement.dataset.theme = next;
+      try { window.localStorage.setItem('tradingview2_theme', next); } catch {}
+    }
+  };
   const [bio, setBio] = useState(
     saved.bio ||
       'Trading forex, indices, and metals on TradingView 2.0 with voice-assisted execution and bar replay.'
@@ -733,12 +747,10 @@ export const ProfileView: React.FC<Props> = ({
                       <button
                         type="button"
                         onClick={() => {
-                          setTheme('dark');
-                          document.documentElement.dataset.theme = 'dark';
-                          try { window.localStorage.setItem('tradingview2_theme', 'dark'); } catch {}
-                          showToast('Dark mode enabled');
+                          applyTheme('dark');
+                          showToast('Switching to Night mode...');
                         }}
-                        className={`px-3.5 py-1 rounded-full text-[12px] font-medium transition ${
+                        className={`px-4 py-1.5 rounded-full text-[12px] font-medium transition ${
                           theme === 'dark' ? 'bg-white text-zinc-950' : 'text-zinc-400 hover:text-white'
                         }`}
                       >
@@ -747,12 +759,10 @@ export const ProfileView: React.FC<Props> = ({
                       <button
                         type="button"
                         onClick={() => {
-                          setTheme('light');
-                          document.documentElement.dataset.theme = 'light';
-                          try { window.localStorage.setItem('tradingview2_theme', 'light'); } catch {}
-                          showToast('Light mode enabled');
+                          applyTheme('light');
+                          showToast('Switching to Day mode...');
                         }}
-                        className={`px-3.5 py-1 rounded-full text-[12px] font-medium transition ${
+                        className={`px-4 py-1.5 rounded-full text-[12px] font-medium transition ${
                           theme === 'light' ? 'bg-white text-zinc-950' : 'text-zinc-400 hover:text-white'
                         }`}
                       >

@@ -14,6 +14,7 @@ import { NewsView } from '../features/news/components/NewsView';
 import { JournalView } from '../features/journal/components/JournalView';
 import { ProfileView, type ProfileNavRequest, type ProfileUpdateRequest } from '../features/profile/components/ProfileView';
 import { LoadingSplash } from '../components/common/LoadingSplash';
+import { EclipseTransitionOverlay, type ThemeMode } from '../components/common/EclipseTransitionOverlay';
 import { HaloSuiteView, type HaloSubView } from '../features/halo/HaloSuiteView';
 import { BacktestView } from '../features/backtest/components/BacktestView';
 import { BottomWorkspaceDock, DockTab } from '../components/panels/BottomWorkspaceDock';
@@ -94,15 +95,34 @@ export default function App() {
   const [pendingNoteText, setPendingNoteText] = useState<string | null>(null);
   const [uiZoom, setUiZoom] = useState<number>(1);
   const [showSplash, setShowSplash] = useState<boolean>(true);
+  const [theme, setTheme] = useState<ThemeMode>(() => {
+    try {
+      return window.localStorage.getItem('tradingview2_theme') === 'light' ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
+  const [eclipseTransition, setEclipseTransition] = useState<{ active: boolean; target: ThemeMode }>({
+    active: false,
+    target: 'dark',
+  });
+
+  const triggerThemeSwitch = useCallback(
+    (next: ThemeMode) => {
+      if (next === theme || eclipseTransition.active) return;
+      setEclipseTransition({ active: true, target: next });
+    },
+    [theme, eclipseTransition.active]
+  );
 
   useEffect(() => {
+    document.documentElement.dataset.theme = theme;
     try {
-      const savedTheme = window.localStorage.getItem('tradingview2_theme');
-      document.documentElement.dataset.theme = savedTheme === 'light' ? 'light' : 'dark';
+      window.localStorage.setItem('tradingview2_theme', theme);
     } catch {
-      document.documentElement.dataset.theme = 'dark';
+      // ignore storage errors
     }
-  }, []);
+  }, [theme]);
 
   // Show TradingView 2.0 demo loading screen for exactly 0.25s on open and view switches
   useEffect(() => {
@@ -1284,6 +1304,8 @@ export default function App() {
           liveTickers={liveTickers}
           requestedSubView={haloSubViewReq}
           requestedSearchQuery={searchQueryReq}
+          theme={theme}
+          onToggleTheme={() => triggerThemeSwitch(theme === 'dark' ? 'light' : 'dark')}
           onOpenChart={(sym) => {
             if (sym) {
               setSymbol(sym);
@@ -1411,6 +1433,8 @@ export default function App() {
           sessionsCount={sessions.length}
           profileUpdateReq={profileUpdateReq}
           profileNavReq={profileNavReq}
+          theme={theme}
+          onChangeTheme={triggerThemeSwitch}
           onOpenSettings={() => setSettingsOpen(true)}
           onOpenSessions={() => openDockSection('sessions')}
           onOpenData={() => openDockSection('data')}
@@ -2106,6 +2130,12 @@ export default function App() {
         onExecuteResult={handleVoiceAction}
       />
 
+      <EclipseTransitionOverlay
+        active={eclipseTransition.active}
+        targetTheme={eclipseTransition.target}
+        onMidpoint={(next) => setTheme(next)}
+        onDone={() => setEclipseTransition((s) => ({ ...s, active: false }))}
+      />
       <LoadingSplash visible={showSplash} />
       <SettingsModal
         open={settingsOpen}
