@@ -744,4 +744,27 @@ describe('TradingView 2.0 Voice Assistant', () => {
     ]);
     expect(res.reply).toContain('Fifth gold breakout article');
   });
+
+  it('switches timeframe from 15m to 1h and supports Bitcoin, Ethereum, and Solana', async () => {
+    const ctx = makeContext();
+
+    const tf1 = await evaluateWebsiteVoiceQuery('switch the time frame from 15 minutes to 1 hour', ctx);
+    expect(tf1.command).toEqual({ type: 'switch_timeframe', timeframe: '1h' });
+
+    const tf2 = await evaluateWebsiteVoiceQuery('change timeframe from 1 hour to 15 minutes', ctx);
+    expect(tf2.command).toEqual({ type: 'switch_timeframe', timeframe: '15m' });
+
+    expect((await evaluateWebsiteVoiceQuery('switch to Bitcoin', ctx)).command).toEqual({
+      type: 'switch_instrument',
+      symbol: 'BTC/USD',
+    });
+    expect((await evaluateWebsiteVoiceQuery('open Ethereum', ctx)).command).toEqual({
+      type: 'switch_instrument',
+      symbol: 'ETH/USD',
+    });
+    expect((await evaluateWebsiteVoiceQuery('switch to Solana', ctx)).command).toEqual({
+      type: 'switch_instrument',
+      symbol: 'SOL/USD',
+    });
+  });
 });

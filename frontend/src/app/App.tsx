@@ -812,9 +812,15 @@ export default function App() {
         break;
       case 'switch_timeframe':
         setActiveView('chart');
-        void switchReplayTo(symbol, cmd.timeframe).catch((e) =>
-          setErrorMsg(e instanceof Error ? e.message : 'Could not switch timeframe')
-        );
+        setTimeframe(cmd.timeframe);
+        if (liveMode) {
+          void initLive(symbol, cmd.timeframe);
+        } else {
+          void switchReplayTo(symbol, cmd.timeframe).catch((e) =>
+            setErrorMsg(e instanceof Error ? e.message : 'Could not switch timeframe')
+          );
+        }
+        setInfoMsg(`Switched ${symbol} timeframe to ${cmd.timeframe}.`);
         break;
       case 'switch_chart_type':
         setActiveView('chart');

@@ -217,6 +217,9 @@ const INSTRUMENT_ALIASES: { symbol: string; label: string; patterns: RegExp[] }[
   { symbol: 'NZD/USD', label: 'NZD/USD', patterns: [/\bnzd\s*\/?\s*usd\b/i, /\bkiwi(\s+dollar)?\b/i] },
   { symbol: 'USD/INR', label: 'USD/INR', patterns: [/\busd\s*\/?\s*inr\b/i, /\bdollar\s+rupee\b/i, /\brupee\b/i] },
   { symbol: 'NAS100', label: 'Nasdaq 100 (NAS100)', patterns: [/\bnas\s*100\b/i, /\bnasdaq(\s*100)?\b/i, /\bndx\b/i, /\bus\s*100\b/i, /\btech\s*100\b/i] },
+  { symbol: 'BTC/USD', label: 'Bitcoin (BTC/USD)', patterns: [/\bbtc\s*\/?\s*usd\b/i, /\bbtc\b/i, /\bbitcoin\b/i] },
+  { symbol: 'ETH/USD', label: 'Ethereum (ETH/USD)', patterns: [/\beth\s*\/?\s*usd\b/i, /\beth\b/i, /\bethereum\b/i] },
+  { symbol: 'SOL/USD', label: 'Solana (SOL/USD)', patterns: [/\bsol\s*\/?\s*usd\b/i, /\bsol\b/i, /\bsolana\b/i] },
 ];
 
 const INDICATOR_ALIASES: { name: string; label: string; pattern: RegExp }[] = [
@@ -374,17 +377,27 @@ export function buildStatsSummaryReply(ctx: WebsiteVoiceContext, openingPanel: b
   return `${prefix}Your balance is ${fmtUsd(balance)} with equity at ${fmtUsd(equity)} (${retPct >= 0 ? '+' : ''}${retPct.toFixed(2)}% net return). Across ${totalTrades} completed ${totalTrades === 1 ? 'trade' : 'trades'}, your win rate is ${winRate}% (${wins} ${wins === 1 ? 'win' : 'wins'}, ${losses} ${losses === 1 ? 'loss' : 'losses'}), profit factor is ${profitFactor}, and max drawdown is ${fmtUsd(maxDdUsd)} (${maxDdPct}%).`;
 }
 
-function matchTimeframe(q: string): Timeframe | null {
-  if (/\b(1\s*w|weekly|1\s*week|one\s*week)\b/i.test(q)) return '1W';
-  if (/\b(4\s*h|4\s*hour|four\s*hour)s?\b/i.test(q)) return '4h';
-  if (/\b(2\s*h|2\s*hour|two\s*hour)s?\b/i.test(q)) return '2h';
-  if (/\b(1\s*h|1\s*hour|one\s*hour|hourly|60\s*min(ute)?s?)\b/i.test(q)) return '1h';
-  if (/\b(45\s*m|45\s*min(ute)?s?)\b/i.test(q)) return '45m';
-  if (/\b(30\s*m|30\s*min(ute)?s?|half\s*hour)\b/i.test(q)) return '30m';
-  if (/\b(15\s*m|15\s*min(ute)?s?)\b/i.test(q)) return '15m';
-  if (/\b(5\s*m|5\s*min(ute)?s?|five\s*min(ute)?s?)\b/i.test(q)) return '5m';
-  if (/\b(1\s*m|1\s*min(ute)?|one\s*min(ute)?)\b/i.test(q)) return '1m';
+function matchSingleTimeframeToken(s: string): Timeframe | null {
+  if (/\b(1\s*w|weekly|1\s*week|one\s*week)\b/i.test(s)) return '1W';
+  if (/\b(4\s*h|4\s*hour|four\s*hour)s?\b/i.test(s)) return '4h';
+  if (/\b(2\s*h|2\s*hour|two\s*hour)s?\b/i.test(s)) return '2h';
+  if (/\b(1\s*h|1\s*hour|one\s*hour|hourly|60\s*min(?:ute)?s?)\b/i.test(s)) return '1h';
+  if (/\b(45\s*m|45\s*min(?:ute)?s?)\b/i.test(s)) return '45m';
+  if (/\b(30\s*m|30\s*min(?:ute)?s?|half\s*hour)\b/i.test(s)) return '30m';
+  if (/\b(15\s*m|15\s*min(?:ute)?s?|fifteen\s*min(?:ute)?s?)\b/i.test(s)) return '15m';
+  if (/\b(5\s*m|5\s*min(?:ute)?s?|five\s*min(?:ute)?s?)\b/i.test(s)) return '5m';
+  if (/\b(1\s*m|1\s*min(?:ute)?|one\s*min(?:ute)?)\b/i.test(s)) return '1m';
   return null;
+}
+
+function matchTimeframe(q: string): Timeframe | null {
+  // Always prioritize target after "to" (e.g. "from 15 minutes to 1 hour" -> "1h")
+  const toMatch = q.match(/\bto\s+([^,.;]+)$/i);
+  if (toMatch) {
+    const target = matchSingleTimeframeToken(toMatch[1]);
+    if (target) return target;
+  }
+  return matchSingleTimeframeToken(q);
 }
 
 function matchInstrument(q: string): { symbol: string; label: string } | null {
@@ -1087,11 +1100,11 @@ async function evaluateSingleStep(
     };
   }
 
-  if (/\b(bitcoin|btc|ethereum|eth|solana|dogecoin|crypto|sp500|s&p|apple stock|tesla|tsla|aapl|nvda)\b/i.test(q)) {
+  if (/\b(dogecoin|sp500|s&p|apple stock|tesla|tsla|aapl|nvda)\b/i.test(q)) {
     return {
       action: 'answer',
       reply:
-        'TradingView 2.0 is configured for 11 markets: NAS100 (Nasdaq 100), XAU/USD, XAG/USD, USOIL, EUR/USD, GBP/USD, USD/JPY, USD/CHF, AUD/USD, NZD/USD, and USD/INR. Say "switch to Nasdaq" or "open Watchlist" to view them.',
+        'TradingView 2.0 supports 14 markets: BTC/USD (Bitcoin), ETH/USD (Ethereum), SOL/USD (Solana), NAS100 (Nasdaq 100), XAU/USD, XAG/USD, USOIL, EUR/USD, GBP/USD, USD/JPY, USD/CHF, AUD/USD, NZD/USD, and USD/INR.',
     };
   }
 
@@ -1980,7 +1993,7 @@ function parseNewsOrdinalIndex(q: string): { index: number; isLast: boolean; lab
     };
   }
 
-  if (matchedTf && (hasNavVerb || /\b(timeframe|chart|switch|change|set)\b/i.test(q) || q.length <= 20)) {
+  if (matchedTf && (hasNavVerb || /\b(time\s*frame|chart|switch|change|set|from)\b/i.test(q) || q.length <= 20)) {
     return {
       action: 'navigate',
       path: '/chart',

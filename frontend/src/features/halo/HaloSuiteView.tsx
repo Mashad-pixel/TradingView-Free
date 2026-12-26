@@ -23,7 +23,7 @@ import type { InstrumentSpec, MarketTickerSnapshot } from '../../types/simulator
 
 export type HaloSubView = 'search' | 'auth' | 'settings';
 type SettingsTab = 'profile' | 'notifications' | 'security' | 'appearance' | 'billing' | 'integrations' | 'danger';
-type CategoryFilter = 'ALL' | 'Forex' | 'Indices' | 'Metals' | 'Commodities';
+type CategoryFilter = 'ALL' | 'Forex' | 'Crypto' | 'Indices' | 'Metals' | 'Commodities';
 
 interface Props {
   initialView?: HaloSubView;
@@ -63,6 +63,9 @@ const FALLBACK_CATALOG: Array<{
   asset_category: Exclude<CategoryFilter, 'ALL'>;
   price_precision: number;
 }> = [
+  { symbol: 'BTC/USD', display_name: 'Bitcoin / US Dollar', asset_category: 'Crypto', price_precision: 2 },
+  { symbol: 'ETH/USD', display_name: 'Ethereum / US Dollar', asset_category: 'Crypto', price_precision: 2 },
+  { symbol: 'SOL/USD', display_name: 'Solana / US Dollar', asset_category: 'Crypto', price_precision: 2 },
   { symbol: 'XAU/USD', display_name: 'Gold Spot / US Dollar', asset_category: 'Metals', price_precision: 2 },
   { symbol: 'XAG/USD', display_name: 'Silver Spot / US Dollar', asset_category: 'Metals', price_precision: 3 },
   { symbol: 'NAS100', display_name: 'Nasdaq 100 Index', asset_category: 'Indices', price_precision: 2 },
@@ -76,7 +79,7 @@ const FALLBACK_CATALOG: Array<{
   { symbol: 'USD/INR', display_name: 'US Dollar / Indian Rupee', asset_category: 'Forex', price_precision: 3 },
 ];
 
-const CATEGORIES: CategoryFilter[] = ['ALL', 'Forex', 'Indices', 'Metals', 'Commodities'];
+const CATEGORIES: CategoryFilter[] = ['ALL', 'Crypto', 'Forex', 'Indices', 'Metals', 'Commodities'];
 
 function createStreams(): StreamDef[] {
   const streams: StreamDef[] = [];
@@ -106,6 +109,7 @@ function createStreams(): StreamDef[] {
 
 function normalizeCategory(raw: string): Exclude<CategoryFilter, 'ALL'> {
   const lower = (raw || '').toLowerCase();
+  if (lower.includes('crypto') || lower.includes('coin')) return 'Crypto';
   if (lower.includes('index') || lower.includes('indices')) return 'Indices';
   if (lower.includes('metal')) return 'Metals';
   if (lower.includes('commod') || lower.includes('energy') || lower.includes('oil')) return 'Commodities';
@@ -256,7 +260,10 @@ export const HaloSuiteView: React.FC<Props> = ({
         (q === 'gold' && item.symbol === 'XAU/USD') ||
         (q === 'silver' && item.symbol === 'XAG/USD') ||
         (q === 'oil' && item.symbol === 'USOIL') ||
-        (q === 'nasdaq' && item.symbol === 'NAS100')
+        (q === 'nasdaq' && item.symbol === 'NAS100') ||
+        (q === 'bitcoin' && item.symbol === 'BTC/USD') ||
+        (q === 'ethereum' && item.symbol === 'ETH/USD') ||
+        (q === 'solana' && item.symbol === 'SOL/USD')
       );
     });
   }, [catalog, categoryFilter, promptInput]);

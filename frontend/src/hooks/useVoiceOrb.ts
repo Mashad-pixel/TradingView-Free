@@ -674,10 +674,10 @@ export function useVoiceOrb(options: {
       // If user paused on an incomplete lead-in word ("open", "go to", "switch to", "and"), wait 2.2s.
       // Otherwise submit quickly in 450ms so Jarvis feels instant.
       const endsIncomplete =
-        /\b(?:open|go|go\s+to|switch|switch\s+to|change|change\s+(?:my|the)|update|set|search|search\s+for|find|read|read\s+(?:me|the)|click|press|tap|buy|sell|zoom|scroll|write|save|and|then|to|for|the|my|a|an)$/i.test(
+        /\b(?:open|go|go\s+to|switch|switch\s+to|change|change\s+(?:my|the)|update|set|search|search\s+for|find|read|read\s+(?:me|the)|click|press|tap|buy|sell|zoom|scroll|write|save|from|and|then|to|for|the|my|a|an|with|at|when|it)$/i.test(
           spokenText.trim()
         );
-      const delayMs = endsIncomplete ? 2200 : 450;
+      const delayMs = endsIncomplete ? 2400 : 1400;
       silenceTimer = window.setTimeout(() => {
         silenceTimer = 0;
         const pending = latestTranscriptRef.current.trim();
