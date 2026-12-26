@@ -154,13 +154,13 @@ export interface WebsiteVoiceContext {
   pendingConfirmation?: 'logout' | 'save_note' | null;
 }
 
-export const WAKE_WORD_DISPLAY = 'Orb';
+export const WAKE_WORD_DISPLAY = 'Jarvis';
 
 const DISMISS_ORB_PHRASE_REGEX =
-  /\b(?:hide|close|dismiss|minimize|exit)\s+(?:the\s+|this\s+)?orbs?\b/i;
+  /\b(?:hide|close|dismiss|minimize|exit)\s+(?:the\s+|this\s+)?(?:jarvis|orbs?)\b/i;
 
 const WAKE_PHRASE_REGEX =
-  /(?:^|[\s,!.?-]+)(?:(?:hey|hay|hi|hello|okay|ok|yo)[\s,!.?-]+)?orbs?\b/i;
+  /(?:^|[\s,!.?-]+)(?:(?:hey|hay|hi|hello|okay|ok|yo)[\s,!.?-]+)?(?:jarv(?:is|es|as|iss)|jar\s+vis|orbs?)\b/i;
 
 const WAKE_FILLER_ONLY_REGEX =
   /^(?:[\s,!.?:\-]+)?(?:help(?:\s+me)?(?:\s+out)?|please|now|right\s+now|here|bro|buddy|there|with\s+my\s+work|from\s+my\s+work|with\s+this|with\s+something)?[\s,!.?:\-]*$/i;

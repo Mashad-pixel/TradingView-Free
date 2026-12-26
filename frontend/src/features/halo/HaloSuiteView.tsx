@@ -594,17 +594,17 @@ export const HaloSuiteView: React.FC<Props> = ({
           <section className="relative z-10 flex flex-col items-center justify-center px-4 text-center w-full max-w-[600px]">
             <div className="mb-4 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[11px] font-medium text-zinc-300 backdrop-blur-md">
               <span className="w-2 h-2 rounded-full bg-orange-400 animate-pulse" />
-              <span>Thinking mode · Search any Forex, Index, Metal or ask Orb</span>
+              <span>Thinking mode · Search any Forex, Index, Metal or ask Jarvis</span>
             </div>
 
             <h1 className="text-4xl sm:text-6xl md:text-[62px] font-medium tracking-[-0.03em] leading-[1.06] text-white">
               Search markets.
               <br />
-              Command Orb.
+              Command Jarvis.
             </h1>
 
             <p className="mt-4 text-[14px] sm:text-[15px] leading-relaxed text-zinc-300/90 max-w-md font-normal">
-              Click the search bar to browse Forex, Indices, Metals &amp; Commodities, or type a command for Orb to execute.
+              Click the search bar to browse Forex, Indices, Metals &amp; Commodities, or type a command for Jarvis to execute.
             </p>
 
             <div ref={searchBoxRef} className="relative mt-7 w-full max-w-[500px]">
@@ -624,7 +624,7 @@ export const HaloSuiteView: React.FC<Props> = ({
                     onKeyDown={(e) => {
                       if (e.key === 'Escape') setSearchOpen(false);
                     }}
-                    placeholder="Search XAU/USD, EUR/USD, NAS100 or ask Orb..."
+                    placeholder="Search XAU/USD, EUR/USD, NAS100 or ask Jarvis..."
                     autoComplete="off"
                     className="flex-1 bg-transparent text-[14px] text-white placeholder-zinc-400 focus:outline-none py-1.5"
                   />

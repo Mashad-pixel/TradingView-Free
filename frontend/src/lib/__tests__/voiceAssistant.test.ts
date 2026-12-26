@@ -103,20 +103,20 @@ function makeContext(overrides?: Partial<WebsiteVoiceContext>): WebsiteVoiceCont
   };
 }
 
-describe('parseWakeWord ("Orb")', () => {
-  it('matches "Orb" across punctuation, greetings, and ASR variants', () => {
-    expect(parseWakeWord('Orb')).toEqual({ matched: true, remainder: '' });
-    expect(parseWakeWord('orb!')).toEqual({ matched: true, remainder: '' });
-    expect(parseWakeWord('Hey Orb')).toEqual({ matched: true, remainder: '' });
-    expect(parseWakeWord('Hi, Orb!')).toEqual({ matched: true, remainder: '' });
-    expect(parseWakeWord('Okay Orb')).toEqual({ matched: true, remainder: '' });
-    expect(parseWakeWord('Orb please')).toEqual({ matched: true, remainder: '' });
-    expect(parseWakeWord('Orb, help me')).toEqual({ matched: true, remainder: '' });
-    expect(parseWakeWord('um... Orb')).toEqual({ matched: true, remainder: '' });
+describe('parseWakeWord ("Jarvis")', () => {
+  it('matches "Jarvis" across punctuation, greetings, and ASR variants', () => {
+    expect(parseWakeWord('Jarvis')).toEqual({ matched: true, remainder: '' });
+    expect(parseWakeWord('jarvis!')).toEqual({ matched: true, remainder: '' });
+    expect(parseWakeWord('Hey Jarvis')).toEqual({ matched: true, remainder: '' });
+    expect(parseWakeWord('Hi, Jarvis!')).toEqual({ matched: true, remainder: '' });
+    expect(parseWakeWord('Okay Jarvis')).toEqual({ matched: true, remainder: '' });
+    expect(parseWakeWord('Jarvis please')).toEqual({ matched: true, remainder: '' });
+    expect(parseWakeWord('Jarvis, help me')).toEqual({ matched: true, remainder: '' });
+    expect(parseWakeWord('um... Jarvis')).toEqual({ matched: true, remainder: '' });
   });
 
-  it('extracts trailing commands spoken in the same sentence after "Orb"', () => {
-    expect(parseWakeWord('Orb, open my journal')).toEqual({
+  it('extracts trailing commands spoken in the same sentence after "Jarvis"', () => {
+    expect(parseWakeWord('Jarvis, open my journal')).toEqual({
       matched: true,
       remainder: 'open my journal',
     });
@@ -233,7 +233,7 @@ describe('TradingView 2.0 Voice Assistant', () => {
     ]) {
       const res = await evaluateWebsiteVoiceQuery(phrase, makeContext());
       expect(res.command).toEqual({ type: 'dismiss_orb' });
-      expect(res.reply).toContain('Orb');
+      expect(res.reply).toContain('Jarvis');
     }
   });
 

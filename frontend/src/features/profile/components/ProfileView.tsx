@@ -380,13 +380,13 @@ export const ProfileView: React.FC<Props> = ({
               </div>
               <div className="space-y-1 text-xs">
                 <div className="font-semibold text-white flex items-center gap-2">
-                  <span>Hands-Free Voice Command: Say “Orb”</span>
+                  <span>Hands-Free Voice Command: Say “Jarvis”</span>
                   <Mic size={12} className="text-orange-400" />
                 </div>
                 <p className="text-zinc-400 leading-relaxed">
-                  Say <span className="text-white font-medium">“Orb, buy gold when it reaches 3500 with stop loss 3450 and take profit 3700”</span>,{' '}
-                  <span className="text-white">“Orb, read me the fourth news”</span>, or{' '}
-                  <span className="text-white">“Orb, open my journal”</span>.
+                  Say <span className="text-white font-medium">“Jarvis, buy gold when it reaches 3500 with stop loss 3450 and take profit 3700”</span>,{' '}
+                  <span className="text-white">“Jarvis, read me the fourth news”</span>, or{' '}
+                  <span className="text-white">“Jarvis, open my journal”</span>.
                 </p>
               </div>
             </div>
@@ -427,7 +427,7 @@ export const ProfileView: React.FC<Props> = ({
                 <div className="font-semibold text-white">TradingView 2.0 Keyboard &amp; Voice Shortcuts</div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div className="rounded-xl bg-[#161619] border border-[#26262b] px-3 py-2">
-                    <b className="text-orange-400">Say “Orb”:</b> Summon hands-free voice assistant
+                    <b className="text-orange-400">Say “Jarvis”:</b> Summon hands-free voice assistant
                   </div>
                   <div className="rounded-xl bg-[#161619] border border-[#26262b] px-3 py-2">
                     <b className="text-white">Shift + Down:</b> Play / Pause Bar Replay
