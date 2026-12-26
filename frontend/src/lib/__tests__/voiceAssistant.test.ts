@@ -497,7 +497,7 @@ describe('TradingView 2.0 Voice Assistant', () => {
       const res = await evaluateWebsiteVoiceQuery(offTopic, makeContext());
       expect(res.action).toBe('answer');
       expect(res.command).toBeUndefined();
-      expect(res.reply).toContain('only answer questions and perform actions inside TradingView 2.0');
+      expect(res.reply).toBe("Sorry, I can't help you with that in this particular website.");
     }
   });
 

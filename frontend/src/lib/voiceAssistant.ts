@@ -200,7 +200,7 @@ export function parseWakeWord(rawText: string): WakeWordParseResult {
 }
 
 const WEBSITE_ONLY_REFUSAL =
-  "I only answer questions and perform actions inside TradingView 2.0 on this website. You can ask me to place orders (like 'buy gold when it reaches 3500 with stop loss 3450 and take profit 3700'), open any page ('open watchlist', 'open search', 'open journal', 'open backtest', 'check my stats'), or check live prices.";
+  "Sorry, I can't help you with that in this particular website.";
 
 const EXTERNAL_SITE_PATTERNS =
   /\b(youtube|google|gmail|facebook|instagram|tiktok|netflix|amazon|spotify|whatsapp|twitter|reddit|wikipedia|chatgpt|weather|forecast|temperature|recipe|cooking|movie|football|cricket|basketball|president|prime minister|election|joke|poem|horoscope)\b/i;
