@@ -380,6 +380,72 @@ export function useVoiceOrb(options: {
       const maxSpeechMs = Math.max(4500, Math.min(150000, text.length * 110));
       speakWatchdogRef.current = window.setTimeout(settle, maxSpeechMs);
 
+      const startBargeInListener = () => {
+        const Ctor = getSpeechRecognitionCtor();
+        if (!Ctor || micPermissionRef.current !== "granted") return;
+        try {
+          const rec = new Ctor();
+          rec.lang = "en-US";
+          rec.continuous = true;
+          rec.interimResults = true;
+          rec.onresult = (ev: SpeechRecognitionEventLike) => {
+            if (speakIdRef.current !== myId || modeRef.current !== "speaking") return;
+            for (let i = ev.resultIndex ?? 0; i < ev.results.length; i++) {
+              const phrase = (ev.results[i]?.[0]?.transcript || "").trim().toLowerCase();
+              if (
+                /\b(stop|stop\s+talking|stop\s+speaking|be\s+quiet|shut\s+up|quiet|silence|hush|hold\s+on|enough|cancel)\b/.test(
+                  phrase
+                )
+              ) {
+                try {
+                  rec.onresult = null;
+                  rec.onend = null;
+                  rec.onerror = null;
+                  rec.stop();
+                } catch {
+                  // ignore
+                }
+                if (recognitionRef.current === rec) recognitionRef.current = null;
+                try {
+                  window.speechSynthesis.cancel();
+                } catch {
+                  // ignore
+                }
+                if (speakWatchdogRef.current) {
+                  window.clearTimeout(speakWatchdogRef.current);
+                  speakWatchdogRef.current = 0;
+                }
+                cancelAnimationFrame(pulseRafRef.current);
+                utterancesRef.current = [];
+                utteranceRef.current = null;
+                speakIdRef.current += 1;
+                setOutputVol(0.15);
+                modeRef.current = "idle";
+                setOrbState("idle");
+                setTranscript("Stopped");
+                // Immediately go back to listening for next command
+                window.setTimeout(() => {
+                  if (mountedRef.current && modeRef.current === "idle") {
+                    void startCommandListeningRef.current();
+                  }
+                }, 120);
+                return;
+              }
+            }
+          };
+          rec.onerror = () => {
+            if (recognitionRef.current === rec) recognitionRef.current = null;
+          };
+          rec.onend = () => {
+            if (recognitionRef.current === rec) recognitionRef.current = null;
+          };
+          recognitionRef.current = rec;
+          rec.start();
+        } catch {
+          // ignore if mic unavailable during TTS
+        }
+      };
+
       const dispatchSpeak = () => {
         if (settled || speakIdRef.current !== myId) return;
         try {
@@ -387,6 +453,8 @@ export function useVoiceOrb(options: {
           for (const u of utts) window.speechSynthesis.speak(u);
           // Start visual pulsing immediately in case the browser delays `onstart`
           if (!pulseRafRef.current) pulseRafRef.current = requestAnimationFrame(pulse);
+          // Allow user to interrupt Orb immediately by saying "stop"
+          startBargeInListener();
         } catch {
           settle();
         }
@@ -432,6 +500,13 @@ export function useVoiceOrb(options: {
         if (!mountedRef.current) return;
 
         const cmds = res.commands && res.commands.length > 0 ? res.commands : res.command ? [res.command] : [];
+        if (cmds.length === 1 && cmds[0].type === "stop_speaking") {
+          setTaskProgress(null);
+          stopSpeaking(false);
+          setOrbState("idle");
+          modeRef.current = "idle";
+          return;
+        }
         const isDismiss = cmds.length === 1 && cmds[0].type === "dismiss_orb";
         if (!isDismiss) {
           if (cmds.length === 0 && res.path) {
@@ -967,23 +1042,16 @@ export function useVoiceOrb(options: {
   // Retry voice recognition automatically once the connection comes back
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const tryResumeStandby = () => {
-      if (modeRef.current === "idle" && wakeEnabledRef.current && micPermissionRef.current === "granted") {
-        scheduleWakeStandby(150);
-      }
-    };
     const onOnline = () => {
       networkFailRef.current = 0;
       setSpeechUnavailable(false);
       setMicError(null);
-      tryResumeStandby();
+      if (modeRef.current === "idle" && wakeEnabledRef.current && micPermissionRef.current === "granted") {
+        scheduleWakeStandby(300);
+      }
     };
     window.addEventListener("online", onOnline);
-    window.addEventListener("focus", tryResumeStandby);
-    return () => {
-      window.removeEventListener("online", onOnline);
-      window.removeEventListener("focus", tryResumeStandby);
-    };
+    return () => window.removeEventListener("online", onOnline);
   }, [scheduleWakeStandby]);
 
   // React to wakeEnabled toggle changes

@@ -26,6 +26,7 @@ type CategoryFilter = 'ALL' | 'Forex' | 'Indices' | 'Metals' | 'Commodities';
 interface Props {
   initialView?: HaloSubView;
   requestedSubView?: { view: HaloSubView; authMode?: 'signup' | 'signin'; nonce: number } | null;
+  requestedSearchQuery?: { query: string; nonce: number } | null;
   instruments?: InstrumentSpec[];
   liveTickers?: Record<string, MarketTickerSnapshot>;
   onOpenChart?: (symbol?: string) => void;
@@ -131,6 +132,7 @@ const GoogleGlyph: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }
 export const HaloSuiteView: React.FC<Props> = ({
   initialView = 'search',
   requestedSubView = null,
+  requestedSearchQuery = null,
   instruments = [],
   liveTickers = {},
   onOpenChart,
@@ -186,6 +188,15 @@ export const HaloSuiteView: React.FC<Props> = ({
     setSubView(requestedSubView.view);
     if (requestedSubView.authMode) setAuthMode(requestedSubView.authMode);
   }, [requestedSubView]);
+
+  useEffect(() => {
+    if (!requestedSearchQuery) return;
+    setSubView('search');
+    setPromptInput(requestedSearchQuery.query);
+    setCategoryFilter('ALL');
+    setSearchOpen(true);
+    window.setTimeout(() => inputRef.current?.focus(), 60);
+  }, [requestedSearchQuery]);
 
   const showToast = (msg: string) => {
     setToast(msg);

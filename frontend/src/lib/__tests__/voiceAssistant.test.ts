@@ -555,4 +555,41 @@ describe('TradingView 2.0 Voice Assistant', () => {
     const missing = await evaluateWebsiteVoiceQuery('read me the tenth news', ctx);
     expect(missing.reply).toContain('only 4 headlines loaded');
   });
+
+  it('handles full AI agent actions: stop, scroll, zoom, screenshot, profile update, search, and confirmed logout', async () => {
+    const ctx = makeContext();
+
+    expect((await evaluateWebsiteVoiceQuery('stop', ctx)).command).toEqual({ type: 'stop_speaking' });
+    expect((await evaluateWebsiteVoiceQuery('scroll down', ctx)).command).toEqual({ type: 'scroll_page', direction: 'down' });
+    expect((await evaluateWebsiteVoiceQuery('scroll up', ctx)).command).toEqual({ type: 'scroll_page', direction: 'up' });
+    expect((await evaluateWebsiteVoiceQuery('scroll to top', ctx)).command).toEqual({ type: 'scroll_page', direction: 'top' });
+    expect((await evaluateWebsiteVoiceQuery('zoom in', ctx)).command).toEqual({ type: 'zoom', direction: 'in' });
+    expect((await evaluateWebsiteVoiceQuery('zoom out', ctx)).command).toEqual({ type: 'zoom', direction: 'out' });
+    expect((await evaluateWebsiteVoiceQuery('reset zoom', ctx)).command).toEqual({ type: 'zoom', direction: 'reset' });
+    expect((await evaluateWebsiteVoiceQuery('take a screenshot', ctx)).command).toEqual({ type: 'take_screenshot' });
+
+    const nameRes = await evaluateWebsiteVoiceQuery('change my name to John Smith', ctx);
+    expect(nameRes.command).toEqual({ type: 'update_profile', firstName: 'John', lastName: 'Smith' });
+
+    const searchRes = await evaluateWebsiteVoiceQuery('search for XAUUSD', ctx);
+    expect(searchRes.command).toEqual({ type: 'search_market', query: 'XAUUSD' });
+
+    const openGold = await evaluateWebsiteVoiceQuery('open gold', ctx);
+    expect(openGold.command).toEqual({ type: 'switch_instrument', symbol: 'XAU/USD' });
+
+    const openOil = await evaluateWebsiteVoiceQuery('open US oil', ctx);
+    expect(openOil.command).toEqual({ type: 'switch_instrument', symbol: 'USOIL' });
+
+    // Logout must ask permission first
+    const logoutAsk = await evaluateWebsiteVoiceQuery('log out', ctx);
+    expect(logoutAsk.command).toEqual({ type: 'request_logout_confirm' });
+    expect(logoutAsk.reply).toContain('Are you sure');
+
+    // Confirming executes logout; cancelling keeps user signed in
+    const confirm = await evaluateWebsiteVoiceQuery('yes', makeContext({ pendingConfirmation: 'logout' }));
+    expect(confirm.command).toEqual({ type: 'confirm_logout' });
+
+    const cancel = await evaluateWebsiteVoiceQuery('no', makeContext({ pendingConfirmation: 'logout' }));
+    expect(cancel.command).toEqual({ type: 'cancel_logout' });
+  });
 });

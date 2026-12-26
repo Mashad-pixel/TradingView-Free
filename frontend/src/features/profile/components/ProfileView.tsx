@@ -24,10 +24,31 @@ import {
 import { api } from '../../../services/api/client';
 import { AnalyticsPayload } from '../../../types/simulator';
 
+export interface ProfileUpdateRequest {
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  username?: string;
+  bio?: string;
+  nonce: number;
+}
+
+const PROFILE_STORAGE_KEY = 'tradingview2_profile';
+
+function loadSavedProfile(): Partial<Omit<ProfileUpdateRequest, 'nonce'>> {
+  try {
+    const raw = window.localStorage.getItem(PROFILE_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
 interface Props {
   analytics?: AnalyticsPayload;
   positionsCount?: number;
   sessionsCount: number;
+  profileUpdateReq?: ProfileUpdateRequest | null;
   onOpenSettings: () => void;
   onOpenSessions: () => void;
   onOpenData: () => void;
@@ -51,25 +72,28 @@ export const ProfileView: React.FC<Props> = ({
   analytics,
   positionsCount = 0,
   sessionsCount,
+  profileUpdateReq = null,
   onOpenSettings,
   onOpenSessions,
   onOpenData,
   onOpenAnalytics,
   onAuthChanged,
 }) => {
+  const saved = loadSavedProfile();
   const [section, setSection] = useState<ProfileSection>('overview');
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('profile');
   const [user, setUser] = useState<{ user_id: string; username: string } | null>(null);
   const [showHelp, setShowHelp] = useState(false);
 
-  // Unified Settings state (lives inside Profile)
-  const [firstName, setFirstName] = useState('Alex');
-  const [lastName, setLastName] = useState('Morgan');
-  const [email, setEmail] = useState('trader@tradingview2.app');
-  const [username, setUsername] = useState('trader');
+  // Unified Settings state (lives inside Profile & persists to localStorage)
+  const [firstName, setFirstName] = useState(saved.firstName || 'Alex');
+  const [lastName, setLastName] = useState(saved.lastName || 'Morgan');
+  const [email, setEmail] = useState(saved.email || 'trader@tradingview2.app');
+  const [username, setUsername] = useState(saved.username || 'trader');
   const [timezone, setTimezone] = useState('New York (UTC-05:00)');
   const [bio, setBio] = useState(
-    'Trading forex, indices, and metals on TradingView 2.0 with voice-assisted execution and bar replay.'
+    saved.bio ||
+      'Trading forex, indices, and metals on TradingView 2.0 with voice-assisted execution and bar replay.'
   );
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [googleConnected, setGoogleConnected] = useState(false);
@@ -83,6 +107,29 @@ export const ProfileView: React.FC<Props> = ({
       if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (!profileUpdateReq) return;
+    if (profileUpdateReq.firstName !== undefined) setFirstName(profileUpdateReq.firstName);
+    if (profileUpdateReq.lastName !== undefined) setLastName(profileUpdateReq.lastName);
+    if (profileUpdateReq.email !== undefined) setEmail(profileUpdateReq.email);
+    if (profileUpdateReq.username !== undefined) setUsername(profileUpdateReq.username);
+    if (profileUpdateReq.bio !== undefined) setBio(profileUpdateReq.bio);
+    setSection('settings');
+    setSettingsTab('profile');
+    showToast('Profile updated by Orb');
+  }, [profileUpdateReq]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        PROFILE_STORAGE_KEY,
+        JSON.stringify({ firstName, lastName, email, username, bio })
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [firstName, lastName, email, username, bio]);
 
   const showToast = (msg: string) => {
     setToast(msg);

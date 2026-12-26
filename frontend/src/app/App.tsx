@@ -12,7 +12,7 @@ import { WatchlistView } from '../features/watchlist/components/WatchlistView';
 import { ExploreView } from '../features/explore/components/ExploreView';
 import { NewsView } from '../features/news/components/NewsView';
 import { JournalView } from '../features/journal/components/JournalView';
-import { ProfileView } from '../features/profile/components/ProfileView';
+import { ProfileView, type ProfileUpdateRequest } from '../features/profile/components/ProfileView';
 import { HaloSuiteView, type HaloSubView } from '../features/halo/HaloSuiteView';
 import { BacktestView } from '../features/backtest/components/BacktestView';
 import { BottomWorkspaceDock, DockTab } from '../components/panels/BottomWorkspaceDock';
@@ -84,7 +84,12 @@ function loadLastReplay(): LastReplay | null {
 
 export default function App() {
   const [activeView, setActiveView] = useState<MainView>('halo');
+  const prevViewRef = useRef<MainView>('halo');
   const [haloSubViewReq, setHaloSubViewReq] = useState<{ view: HaloSubView; authMode?: 'signup' | 'signin'; nonce: number } | null>(null);
+  const [searchQueryReq, setSearchQueryReq] = useState<{ query: string; nonce: number } | null>(null);
+  const [profileUpdateReq, setProfileUpdateReq] = useState<ProfileUpdateRequest | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<'logout' | null>(null);
+  const [uiZoom, setUiZoom] = useState<number>(1);
   const [instruments, setInstruments] = useState<InstrumentSpec[]>([]);
   const [symbol, setSymbol] = useState('XAU/USD');
   const [timeframe, setTimeframe] = useState<Timeframe>('15m');
@@ -971,6 +976,151 @@ export default function App() {
           if (latest) setState(latest);
         });
         break;
+      case 'stop_speaking':
+        break;
+      case 'scroll_page': {
+        const candidates = Array.from(document.querySelectorAll('div, main, section')).filter((el) => {
+          const style = window.getComputedStyle(el);
+          return (
+            (style.overflowY === 'auto' || style.overflowY === 'scroll') &&
+            el.scrollHeight > el.clientHeight + 20 &&
+            (el as HTMLElement).offsetParent !== null
+          );
+        });
+        const target = candidates[candidates.length - 1] as HTMLElement | undefined;
+        const step = Math.max(260, Math.round(window.innerHeight * 0.6));
+        if (target) {
+          if (cmd.direction === 'top') target.scrollTo({ top: 0, behavior: 'smooth' });
+          else if (cmd.direction === 'bottom') target.scrollTo({ top: target.scrollHeight, behavior: 'smooth' });
+          else target.scrollBy({ top: cmd.direction === 'down' ? step : -step, behavior: 'smooth' });
+        } else {
+          if (cmd.direction === 'top') window.scrollTo({ top: 0, behavior: 'smooth' });
+          else if (cmd.direction === 'bottom') window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+          else window.scrollBy({ top: cmd.direction === 'down' ? step : -step, behavior: 'smooth' });
+        }
+        break;
+      }
+      case 'zoom': {
+        // Zoom chart canvas directly when visible, and also adjust UI zoom
+        const canvas = document.querySelector('canvas');
+        if (activeView === 'chart' && canvas && cmd.direction !== 'reset') {
+          const rect = canvas.getBoundingClientRect();
+          canvas.dispatchEvent(
+            new WheelEvent('wheel', {
+              bubbles: true,
+              cancelable: true,
+              clientX: rect.left + rect.width * 0.5,
+              clientY: rect.top + rect.height * 0.5,
+              deltaY: cmd.direction === 'in' ? -180 : 180,
+            })
+          );
+        } else {
+          setUiZoom((z) =>
+            cmd.direction === 'reset'
+              ? 1
+              : Math.min(1.5, Math.max(0.8, Number((z + (cmd.direction === 'in' ? 0.1 : -0.1)).toFixed(2))))
+          );
+        }
+        setInfoMsg(cmd.direction === 'reset' ? 'Zoom reset to 100%' : `Zoomed ${cmd.direction}`);
+        break;
+      }
+      case 'take_screenshot': {
+        const canvases = Array.from(document.querySelectorAll('canvas')).filter(
+          (c) => c.width > 100 && c.height > 100 && c.offsetParent !== null
+        );
+        if (canvases.length > 0) {
+          try {
+            const best = canvases.sort((a, b) => b.width * b.height - a.width * a.height)[0];
+            const url = best.toDataURL('image/png');
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `tradingview-2-screenshot-${Date.now()}.png`;
+            a.click();
+            setInfoMsg('Screenshot saved as PNG');
+          } catch {
+            setErrorMsg('Could not export canvas screenshot.');
+          }
+        } else if (navigator.mediaDevices?.getDisplayMedia) {
+          void navigator.mediaDevices
+            .getDisplayMedia({ video: true })
+            .then(async (stream) => {
+              const video = document.createElement('video');
+              video.srcObject = stream;
+              await video.play();
+              const snap = document.createElement('canvas');
+              snap.width = video.videoWidth;
+              snap.height = video.videoHeight;
+              snap.getContext('2d')?.drawImage(video, 0, 0);
+              stream.getTracks().forEach((t) => t.stop());
+              const a = document.createElement('a');
+              a.href = snap.toDataURL('image/png');
+              a.download = `tradingview-2-screenshot-${Date.now()}.png`;
+              a.click();
+              setInfoMsg('Screenshot saved as PNG');
+            })
+            .catch(() => setErrorMsg('Screenshot capture cancelled.'));
+        }
+        break;
+      }
+      case 'update_profile': {
+        try {
+          const raw = window.localStorage.getItem('tradingview2_profile');
+          const cur = raw ? JSON.parse(raw) : {};
+          window.localStorage.setItem(
+            'tradingview2_profile',
+            JSON.stringify({
+              ...cur,
+              ...(cmd.firstName !== undefined ? { firstName: cmd.firstName } : {}),
+              ...(cmd.lastName !== undefined ? { lastName: cmd.lastName } : {}),
+              ...(cmd.email !== undefined ? { email: cmd.email } : {}),
+              ...(cmd.username !== undefined ? { username: cmd.username } : {}),
+              ...(cmd.bio !== undefined ? { bio: cmd.bio } : {}),
+            })
+          );
+        } catch {
+          // ignore
+        }
+        prevViewRef.current = activeView;
+        setActiveView('profile');
+        setProfileUpdateReq({
+          firstName: cmd.firstName,
+          lastName: cmd.lastName,
+          email: cmd.email,
+          username: cmd.username,
+          bio: cmd.bio,
+          nonce: Date.now(),
+        });
+        break;
+      }
+      case 'request_logout_confirm':
+        setPendingConfirm('logout');
+        setInfoMsg('Confirm logout: say "yes" to log out or "no" to cancel.');
+        break;
+      case 'confirm_logout':
+        setPendingConfirm(null);
+        void api
+          .authLogout()
+          .catch(() => {})
+          .finally(() => {
+            setActiveView('halo');
+            setHaloSubViewReq({ view: 'auth', authMode: 'signin', nonce: Date.now() });
+            setInfoMsg('Logged out of TradingView 2.0.');
+          });
+        break;
+      case 'cancel_logout':
+        setPendingConfirm(null);
+        setInfoMsg('Logout cancelled.');
+        break;
+      case 'search_market':
+        prevViewRef.current = activeView;
+        setActiveView('halo');
+        setSearchQueryReq({ query: cmd.query, nonce: Date.now() });
+        break;
+      case 'go_back': {
+        const target = prevViewRef.current !== activeView ? prevViewRef.current : 'halo';
+        setActiveView(target);
+        break;
+      }
     }
   };
 
@@ -1006,7 +1156,10 @@ export default function App() {
   const chgPct = prevBar && prevBar.open > 0 ? (chg / prevBar.open) * 100 : 0;
 
   return (
-    <div className="flex flex-col h-screen w-screen bg-[#0c0f14] text-white overflow-hidden select-none">
+    <div
+      className="flex flex-col h-screen w-screen bg-[#070708] text-white overflow-hidden select-none"
+      style={uiZoom !== 1 ? { zoom: uiZoom } : undefined}
+    >
       {/* LIVE / LAST-SESSION ALL-MARKETS TICKER STRIP */}
       {Object.keys(liveTickers).length > 0 && (() => {
         const anyOpen = Object.values(liveTickers).some((t) => t.market_open);
@@ -1058,6 +1211,7 @@ export default function App() {
           instruments={instruments}
           liveTickers={liveTickers}
           requestedSubView={haloSubViewReq}
+          requestedSearchQuery={searchQueryReq}
           onOpenChart={(sym) => {
             if (sym) {
               setSymbol(sym);
@@ -1183,6 +1337,7 @@ export default function App() {
           analytics={state.analytics}
           positionsCount={(state.positions || []).length}
           sessionsCount={sessions.length}
+          profileUpdateReq={profileUpdateReq}
           onOpenSettings={() => setSettingsOpen(true)}
           onOpenSessions={() => openDockSection('sessions')}
           onOpenData={() => openDockSection('data')}
@@ -1873,6 +2028,7 @@ export default function App() {
           unreadAlertsCount: newAlerts,
           liveTickers,
           liveNews,
+          pendingConfirmation: pendingConfirm,
         }}
         onExecuteResult={handleVoiceAction}
       />

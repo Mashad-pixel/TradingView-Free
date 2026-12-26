@@ -66,6 +66,23 @@ export type VoiceWebsiteCommand =
       margin?: number;
     }
   | { type: 'close_all_positions' }
+  | { type: 'stop_speaking' }
+  | { type: 'scroll_page'; direction: 'down' | 'up' | 'top' | 'bottom' }
+  | { type: 'zoom'; direction: 'in' | 'out' | 'reset' }
+  | { type: 'take_screenshot' }
+  | {
+      type: 'update_profile';
+      firstName?: string;
+      lastName?: string;
+      email?: string;
+      username?: string;
+      bio?: string;
+    }
+  | { type: 'request_logout_confirm' }
+  | { type: 'confirm_logout' }
+  | { type: 'cancel_logout' }
+  | { type: 'search_market'; query: string }
+  | { type: 'go_back' }
   | { type: 'dismiss_orb' };
 
 export interface VoiceActionResult {
@@ -115,6 +132,7 @@ export interface WebsiteVoiceContext {
   unreadAlertsCount: number;
   liveTickers?: Record<string, MarketTickerSnapshot>;
   liveNews?: LiveNewsItem[];
+  pendingConfirmation?: 'logout' | null;
 }
 
 export const WAKE_WORD_DISPLAY = 'Orb';
@@ -504,6 +522,186 @@ async function evaluateSingleStep(
   }
 
   const q = trimmed.toLowerCase();
+
+  // 0. Pending confirmation handling (e.g. Logout permission check)
+  if (ctx.pendingConfirmation === 'logout') {
+    if (/^(?:yes|yeah|yep|yup|sure|ok|okay|confirm|go\s+ahead|do\s+it|log\s*(?:me\s+)?out|sign\s*(?:me\s+)?out|please\s+do)[.!?]*$/i.test(q)) {
+      return {
+        action: 'navigate',
+        path: '/logout',
+        command: { type: 'confirm_logout' },
+        reply: 'Okay, logging you out of TradingView 2.0 now.',
+      };
+    }
+    if (/^(?:no|nope|cancel|stop|don'?t|do\s+not|stay|never\s*mind|keep\s+me\s+signed\s+in)[.!?]*$/i.test(q)) {
+      return {
+        action: 'answer',
+        command: { type: 'cancel_logout' },
+        reply: 'Cancelled. You are still signed in to TradingView 2.0.',
+      };
+    }
+  }
+
+  // 0b. Immediate Stop Speaking command ("stop", "be quiet", "shut up", "hold on")
+  if (/^(?:stop|stop\s+speaking|stop\s+talking|quiet|be\s+quiet|shut\s+up|silence|hush|enough|hold\s+on|pause)[.!?]*$/i.test(q)) {
+    return {
+      action: 'answer',
+      command: { type: 'stop_speaking' },
+      reply: '',
+    };
+  }
+
+  // 0c. Take Screenshot
+  if (/\b(?:take\s+a?\s*screenshot|screenshot|capture\s+(?:the\s+)?screen|snap\s+(?:the\s+)?chart|save\s+chart\s+image)\b/i.test(q)) {
+    return {
+      action: 'answer',
+      command: { type: 'take_screenshot' },
+      reply: 'Taking a screenshot for you now.',
+    };
+  }
+
+  // 0d. Scroll Page (down / up / top / bottom)
+  if (/\bscroll\b/i.test(q)) {
+    if (/\b(top|beginning|start)\b/i.test(q)) {
+      return {
+        action: 'answer',
+        command: { type: 'scroll_page', direction: 'top' },
+        reply: 'Scrolling to the top.',
+      };
+    }
+    if (/\b(bottom|end)\b/i.test(q)) {
+      return {
+        action: 'answer',
+        command: { type: 'scroll_page', direction: 'bottom' },
+        reply: 'Scrolling to the bottom.',
+      };
+    }
+    if (/\bup\b/i.test(q)) {
+      return {
+        action: 'answer',
+        command: { type: 'scroll_page', direction: 'up' },
+        reply: 'Scrolling up.',
+      };
+    }
+    return {
+      action: 'answer',
+      command: { type: 'scroll_page', direction: 'down' },
+      reply: 'Scrolling down.',
+    };
+  }
+
+  // 0e. Zoom In / Zoom Out / Reset Zoom
+  if (/\bzoom\s*in\b/i.test(q) || /\bcloser\b/i.test(q) && /\bzoom\b/i.test(q)) {
+    return {
+      action: 'answer',
+      command: { type: 'zoom', direction: 'in' },
+      reply: 'Zooming in.',
+    };
+  }
+  if (/\bzoom\s*out\b/i.test(q)) {
+    return {
+      action: 'answer',
+      command: { type: 'zoom', direction: 'out' },
+      reply: 'Zooming out.',
+    };
+  }
+  if (/\b(?:reset|default|normal)\s*zoom\b/i.test(q)) {
+    return {
+      action: 'answer',
+      command: { type: 'zoom', direction: 'reset' },
+      reply: 'Resetting zoom to 100%.',
+    };
+  }
+
+  // 0f. Logout / Sign Out (ALWAYS asks permission first!)
+  if (/\b(?:log\s*out|sign\s*out|logout|signout)\b/i.test(q)) {
+    return {
+      action: 'answer',
+      command: { type: 'request_logout_confirm' },
+      reply: 'Are you sure you want to log out of TradingView 2.0? Say yes to confirm or no to cancel.',
+    };
+  }
+
+  // 0g. Update profile details / change name
+  const nameChangeMatch = q.match(
+    /\b(?:change|update|set)\s+(?:my\s+)?(?:profile\s+)?name\s+(?:to|as)\s+([a-z][a-z' -]{1,40})/i
+  );
+  if (nameChangeMatch) {
+    const rawName = nameChangeMatch[1].replace(/[.!?]+$/, '').trim();
+    const parts = rawName.split(/\s+/);
+    const firstName = parts[0] ? parts[0][0].toUpperCase() + parts[0].slice(1) : undefined;
+    const lastName =
+      parts.length > 1
+        ? parts
+            .slice(1)
+            .map((p) => p[0].toUpperCase() + p.slice(1))
+            .join(' ')
+        : undefined;
+    return {
+      action: 'navigate',
+      path: '/profile',
+      command: { type: 'update_profile', firstName, lastName },
+      reply: `Updated your name to ${[firstName, lastName].filter(Boolean).join(' ')}.`,
+    };
+  }
+
+  const emailChangeMatch = q.match(
+    /\b(?:change|update|set)\s+(?:my\s+)?email\s+(?:to|as)\s+([^\s]+@[^\s]+)/i
+  );
+  if (emailChangeMatch) {
+    const nextEmail = emailChangeMatch[1].replace(/[.,!?]+$/, '');
+    return {
+      action: 'navigate',
+      path: '/profile',
+      command: { type: 'update_profile', email: nextEmail },
+      reply: `Updated your email to ${nextEmail}.`,
+    };
+  }
+
+  const bioChangeMatch = trimmed.match(
+    /\b(?:change|update|set)\s+(?:my\s+)?bio\s+(?:to|as)\s+(.{2,200})/i
+  );
+  if (bioChangeMatch) {
+    const nextBio = bioChangeMatch[1].trim();
+    return {
+      action: 'navigate',
+      path: '/profile',
+      command: { type: 'update_profile', bio: nextBio },
+      reply: 'Updated your profile bio.',
+    };
+  }
+
+  // 0h. Search for a market ("search for XAUUSD", "search gold", "find USOIL")
+  const searchMatch = trimmed.match(
+    /^(?:search(?:\s+for)?|look\s+up|find)\s+([a-z0-9/ ]{2,24})$/i
+  );
+  if (searchMatch && !/\b(news|trades?|stats?|orders?|positions?|journal|loss|lost)\b/i.test(searchMatch[1])) {
+    const query = searchMatch[1].replace(/[.!?]+$/, '').trim();
+    return {
+      action: 'navigate',
+      path: '/search',
+      command: { type: 'search_market', query },
+      reply: `Searching for ${query}.`,
+    };
+  }
+
+  // 0i. Go back / "go"
+  if (/^(?:go\s+back|back|previous\s+page)[.!?]*$/i.test(q)) {
+    return {
+      action: 'navigate',
+      path: '/back',
+      command: { type: 'go_back' },
+      reply: 'Going back.',
+    };
+  }
+  if (/^(?:open\s+it|let'?s\s+go|proceed)[.!?]*$/i.test(q)) {
+    return {
+      action: 'navigate',
+      path: '/chart',
+      command: { type: 'navigate_view', view: 'chart' },
+      reply: `Opening ${ctx.symbol} chart.`,
+    };
+  }
 
   // 1. Check natural-language conditional/market order commands first
   const orderCmd = parseTradeOrderCommand(trimmed, ctx);
