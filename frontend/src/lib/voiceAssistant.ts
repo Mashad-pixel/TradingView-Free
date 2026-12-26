@@ -87,6 +87,8 @@ export type VoiceWebsiteCommand =
   | { type: 'confirm_save_note' }
   | { type: 'cancel_save_note' }
   | { type: 'set_capital'; amount: number }
+  | { type: 'set_theme'; theme: 'light' | 'dark' | 'toggle' }
+  | { type: 'click_control'; label: string }
   | {
       type: 'jump_replay_time';
       deltaMonths?: number;
@@ -613,6 +615,29 @@ async function evaluateSingleStep(
     }
   }
 
+  // 0a-theme. Switch Dark / Light mode from ANY page (triggers Solar Eclipse overlay!)
+  if (/\b(?:light\s+mode|day\s+mode|white\s+mode|bright\s+mode)\b/i.test(q)) {
+    return {
+      action: 'answer',
+      command: { type: 'set_theme', theme: 'light' },
+      reply: 'Switching to Light mode with the Solar Eclipse transition.',
+    };
+  }
+  if (/\b(?:dark\s+mode|night\s+mode|black\s+mode)\b/i.test(q)) {
+    return {
+      action: 'answer',
+      command: { type: 'set_theme', theme: 'dark' },
+      reply: 'Switching to Dark mode with the Solar Eclipse transition.',
+    };
+  }
+  if (/\b(?:toggle|switch|change)\s+(?:the\s+)?(?:theme|appearance|mode)\b/i.test(q)) {
+    return {
+      action: 'answer',
+      command: { type: 'set_theme', theme: 'toggle' },
+      reply: 'Switching the theme with the Solar Eclipse transition.',
+    };
+  }
+
   // 0b. Immediate Stop Speaking command ("stop", "be quiet", "shut up", "hold on")
   if (/^(?:stop|stop\s+speaking|stop\s+talking|quiet|be\s+quiet|shut\s+up|silence|hush|enough|hold\s+on|pause)[.!?]*$/i.test(q)) {
     return {
@@ -898,12 +923,13 @@ async function evaluateSingleStep(
     };
   }
 
-  // 0h. Search for a market ("search for XAUUSD charts", "search gold", "find USOIL")
+  // 0h. Search for a market ("search for XAUUSD charts", "search for Nasdaq 100 and keep it")
   const searchMatch = trimmed.match(
-    /^(?:search(?:\s+for)?|look\s+up|find)\s+([a-z0-9/ ]{2,36})$/i
+    /^(?:search(?:\s+for)?|look\s+up|find)\s+(?:the\s+)?([a-z0-9/ ]{2,48})$/i
   );
-  if (searchMatch && !/\b(news|trades?|stats?|orders?|positions?|journal|loss|lost)\b/i.test(searchMatch[1])) {
+  if (searchMatch && !/\b(news(?:es)?|trades?|stats?|orders?|positions?|journal|loss|lost)\b/i.test(searchMatch[1])) {
     const query = searchMatch[1]
+      .replace(/\s+(?:and\s+)?keep\s+it(?:\s+open)?$/i, '')
       .replace(/\s+(?:charts?|prices?|markets?|pairs?|symbols?|please|now)$/i, '')
       .replace(/[.!?]+$/, '')
       .trim();
@@ -912,7 +938,20 @@ async function evaluateSingleStep(
         action: 'navigate',
         path: '/search',
         command: { type: 'search_market', query },
-        reply: `Searching for ${query}.`,
+        reply: `Searching for ${query} and keeping it open.`,
+      };
+    }
+  }
+
+  // 0h-click. Universal DOM button/link click ("click save changes", "press get started")
+  const clickMatch = trimmed.match(/^(?:click|press|tap|hit)(?:\s+(?:on|the))?\s+([a-z0-9 &'./-]{2,40})$/i);
+  if (clickMatch) {
+    const label = clickMatch[1].replace(/\s+(?:button|tab|link|option)$/i, '').trim();
+    if (label) {
+      return {
+        action: 'answer',
+        command: { type: 'click_control', label },
+        reply: `Clicking ${label}.`,
       };
     }
   }
@@ -1380,8 +1419,8 @@ function parseNewsOrdinalIndex(q: string): { index: number; isLast: boolean; lab
   return null;
 }
 
-  // Live / Today's trading news ("open news", "latest news", "gold news", "read me the fourth news")
-  if (/\b(news|headlines?|updates?\s+on\s+(?:the\s+)?market|what'?s\s+happening\s+in\s+(?:the\s+)?market)\b/i.test(q)) {
+  // Live / Today's trading news ("open news", "latest news", "gold news", "read me the fourth news", "read me top five newses")
+  if (/\b(news(?:es)?|headlines?|updates?\s+on\s+(?:the\s+)?market|what'?s\s+happening\s+in\s+(?:the\s+)?market)\b/i.test(q)) {
     const matchedSym = matchInstrument(q);
     const items = ctx.liveNews ?? [];
     const wantToday = /\btoday('?s)?\b/i.test(q);
@@ -1391,9 +1430,22 @@ function parseNewsOrdinalIndex(q: string): { index: number; isLast: boolean; lab
       ? basePool.filter((n) => (n.symbol || '').toUpperCase() === matchedSym.symbol)
       : basePool;
     const pick = scoped.length > 0 ? scoped : basePool;
-    const ord = parseNewsOrdinalIndex(q);
 
-    if (hasNavVerb && !ord && !matchedSym && !/\b(latest|today|what|tell|read)\b/i.test(q)) {
+    // Check "top N" / "first N" / "latest N" news count request (e.g. "read me top five newses")
+    const countWords: Record<string, number> = {
+      one: 1, two: 2, three: 3, four: 4, five: 5,
+      six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+    };
+    const topCountMatch = q.match(
+      /\b(?:top|first|latest|last)\s+(one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+(?:news(?:es)?|headlines?|stories|articles?)\b/i
+    );
+    const requestedCount = topCountMatch
+      ? countWords[topCountMatch[1].toLowerCase()] ?? parseInt(topCountMatch[1], 10)
+      : null;
+
+    const ord = requestedCount ? null : parseNewsOrdinalIndex(q);
+
+    if (hasNavVerb && !requestedCount && !ord && !matchedSym && !/\b(latest|today|what|tell|read)\b/i.test(q)) {
       return {
         action: 'navigate',
         path: '/news',
@@ -1409,6 +1461,18 @@ function parseNewsOrdinalIndex(q: string): { index: number; isLast: boolean; lab
         path: '/news',
         command: { type: 'navigate_view', view: 'news' },
         reply: 'Opening Market News. Headlines are still loading from the feeds.',
+      };
+    }
+
+    // Multiple top N headlines requested (e.g. "read me top five newses")
+    if (requestedCount && requestedCount >= 1) {
+      const slice = pick.slice(0, Math.min(requestedCount, pick.length));
+      const numbered = slice.map((n, idx) => `${idx + 1}. ${n.title}`).join('. ');
+      return {
+        action: 'navigate',
+        path: '/news',
+        command: { type: 'navigate_view', view: 'news' },
+        reply: `Here are the top ${slice.length} ${slice.length === 1 ? 'headline' : 'headlines'}: ${numbered}.`,
       };
     }
 

@@ -653,4 +653,44 @@ describe('TradingView 2.0 Voice Assistant', () => {
     const backWeeks = await evaluateWebsiteVoiceQuery('go back 2 weeks', ctx);
     expect(backWeeks.command).toEqual({ type: 'jump_replay_time', deltaWeeks: -2, label: 'back 2 weeks' });
   });
+
+  it('switches theme from any page, keeps Nasdaq 100 search open, reads top five newses, and clicks UI controls', async () => {
+    const liveNews = [
+      { id: '1', title: 'Headline one', source: 'Reuters', summary: 'S1', url: '', published_at: '', symbol: 'NAS100', category: 'Indices', is_today: true },
+      { id: '2', title: 'Headline two', source: 'Bloomberg', summary: 'S2', url: '', published_at: '', symbol: 'XAU/USD', category: 'Metals', is_today: true },
+      { id: '3', title: 'Headline three', source: 'FXStreet', summary: 'S3', url: '', published_at: '', symbol: 'EUR/USD', category: 'Forex', is_today: true },
+      { id: '4', title: 'Headline four', source: 'Kitco', summary: 'S4', url: '', published_at: '', symbol: 'XAG/USD', category: 'Metals', is_today: true },
+      { id: '5', title: 'Headline five', source: 'CNBC', summary: 'S5', url: '', published_at: '', symbol: 'USOIL', category: 'Commodities', is_today: true },
+    ];
+    const ctx = makeContext({ liveNews });
+
+    expect((await evaluateWebsiteVoiceQuery('change from dark mode to light mode', ctx)).command).toEqual({
+      type: 'set_theme',
+      theme: 'light',
+    });
+    expect((await evaluateWebsiteVoiceQuery('switch to dark mode', ctx)).command).toEqual({
+      type: 'set_theme',
+      theme: 'dark',
+    });
+
+    const nasdaqCombo = await evaluateWebsiteVoiceQuery(
+      'open the search bar and search for Nasdaq 100 and keep it',
+      ctx
+    );
+    expect(nasdaqCombo.commands).toEqual([
+      { type: 'navigate_halo_subview', subView: 'search' },
+      { type: 'search_market', query: 'Nasdaq 100' },
+    ]);
+
+    const topFive = await evaluateWebsiteVoiceQuery('read me top five newses', ctx);
+    expect(topFive.command).toEqual({ type: 'navigate_view', view: 'news' });
+    expect(topFive.reply).toContain('top 5 headlines');
+    expect(topFive.reply).toContain('1. Headline one');
+    expect(topFive.reply).toContain('5. Headline five');
+
+    expect((await evaluateWebsiteVoiceQuery('click save changes', ctx)).command).toEqual({
+      type: 'click_control',
+      label: 'save changes',
+    });
+  });
 });

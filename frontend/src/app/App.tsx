@@ -1188,6 +1188,39 @@ export default function App() {
         setPendingConfirm('logout');
         setInfoMsg('Confirm logout: say "yes" to log out or "no" to cancel.');
         break;
+      case 'set_theme': {
+        const next: ThemeMode =
+          cmd.theme === 'toggle' ? (theme === 'dark' ? 'light' : 'dark') : cmd.theme;
+        triggerThemeSwitch(next);
+        break;
+      }
+      case 'click_control': {
+        const needle = cmd.label.toLowerCase();
+        const nodes = Array.from(
+          document.querySelectorAll('button, a, [role="button"], label')
+        ).filter((el) => (el as HTMLElement).offsetParent !== null) as HTMLElement[];
+        const exact = nodes.find(
+          (el) =>
+            (el.textContent || '').trim().toLowerCase() === needle ||
+            (el.getAttribute('aria-label') || '').trim().toLowerCase() === needle ||
+            (el.getAttribute('title') || '').trim().toLowerCase() === needle
+        );
+        const partial =
+          exact ||
+          nodes.find(
+            (el) =>
+              (el.textContent || '').toLowerCase().includes(needle) ||
+              (el.getAttribute('aria-label') || '').toLowerCase().includes(needle) ||
+              (el.getAttribute('title') || '').toLowerCase().includes(needle)
+          );
+        if (partial) {
+          partial.click();
+          setInfoMsg(`Clicked "${cmd.label}".`);
+        } else {
+          setInfoMsg(`Could not find a visible control matching "${cmd.label}".`);
+        }
+        break;
+      }
       case 'set_capital': {
         void runAction(async () => {
           const next = await api.createAccount(cmd.amount, 'TradingView 2.0 Account');
