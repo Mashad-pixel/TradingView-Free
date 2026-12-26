@@ -67,7 +67,7 @@ export const JournalView: React.FC<Props> = ({
   const renderEquityCurve = () => {
     if (curve.length < 2) {
       return (
-        <div className="h-[116px] flex items-center justify-center rounded-xl border border-dashed border-[#1e2a40] bg-[#161619] text-xs text-[#7c8da6]">
+        <div className="h-[116px] flex items-center justify-center rounded-xl border border-dashed border-[#1e2a40] bg-[#161619] text-xs text-zinc-400">
           Complete at least 1 closed trade to plot your realized equity curve.
         </div>
       );
@@ -103,17 +103,17 @@ export const JournalView: React.FC<Props> = ({
   };
 
   return (
-    <div className="flex-1 overflow-y-auto bg-[#070708] text-[#e2e8f0] p-4 sm:p-6">
+    <div className="flex-1 overflow-y-auto bg-[#070708] text-zinc-100 p-4 sm:p-6">
       <div className="max-w-6xl mx-auto space-y-5">
         {/* Header */}
-        <div className="flex items-center justify-between flex-wrap gap-3 rounded-2xl border border-[#232327] bg-gradient-to-r from-[#0e1626] via-[#0c1320] to-[#0f172a] p-5 shadow-xl">
+        <div className="flex items-center justify-between flex-wrap gap-3 rounded-[22px] border border-[#232327] bg-[#111113] p-5 shadow-xl">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-cyan-500/15 border border-cyan-400/30 flex items-center justify-center text-cyan-300">
               <BookOpen size={19} />
             </div>
             <div>
               <h1 className="text-lg sm:text-xl font-bold text-white tracking-tight">Trade Journal &amp; Playbook</h1>
-              <p className="text-xs text-[#8b9bb4] mt-0.5">
+              <p className="text-xs text-zinc-400 mt-0.5">
                 Live open positions, historical execution ledger, equity curve, and bar-linked strategy notes
               </p>
             </div>
@@ -167,10 +167,10 @@ export const JournalView: React.FC<Props> = ({
               tone: 'text-amber-300',
             },
           ].map((k) => (
-            <div key={k.label} className="rounded-2xl border border-[#232327] bg-[#111113] p-3.5 shadow">
-              <div className="text-[10.5px] uppercase tracking-wider text-[#7c8da6] font-semibold">{k.label}</div>
+            <div key={k.label} className="rounded-[22px] border border-[#232327] bg-[#111113] p-3.5 shadow">
+              <div className="text-[10.5px] uppercase tracking-wider text-zinc-400 font-semibold">{k.label}</div>
               <div className={`font-mono font-bold text-base mt-1 tabular-nums ${k.tone}`}>{k.val}</div>
-              <div className="text-[10.5px] font-mono text-[#64748b] mt-0.5 truncate">{k.sub}</div>
+              <div className="text-[10.5px] font-mono text-zinc-500 mt-0.5 truncate">{k.sub}</div>
             </div>
           ))}
         </div>
@@ -203,11 +203,11 @@ export const JournalView: React.FC<Props> = ({
                         {p.direction}
                       </span>
                       <span className="font-bold text-white">{p.symbol}</span>
-                      <span className="font-mono text-[#8b9bb4]">
+                      <span className="font-mono text-zinc-400">
                         {p.lots.toFixed(2)} lots · {p.leverage}x
                       </span>
                     </div>
-                    <div className="text-[11px] font-mono text-[#7c8da6] mt-0.5">
+                    <div className="text-[11px] font-mono text-zinc-400 mt-0.5">
                       Entry {p.entry_price} → Mark {p.mark_price}
                     </div>
                   </div>
@@ -225,19 +225,19 @@ export const JournalView: React.FC<Props> = ({
         )}
 
         {/* Equity Curve Card */}
-        <div className="rounded-2xl border border-[#232327] bg-[#111113] p-4 shadow-lg space-y-2.5">
+        <div className="rounded-[22px] border border-[#232327] bg-[#111113] p-4 shadow-lg space-y-2.5">
           <div className="flex items-center justify-between">
-            <h2 className="text-xs uppercase tracking-wider font-bold text-[#8b9bb4] flex items-center gap-1.5">
+            <h2 className="text-xs uppercase tracking-wider font-bold text-zinc-400 flex items-center gap-1.5">
               <Award size={14} className="text-cyan-400" />
               <span>Realized Balance Curve</span>
             </h2>
-            <span className="text-[11px] font-mono text-[#7c8da6]">{curve.length} data points</span>
+            <span className="text-[11px] font-mono text-zinc-400">{curve.length} data points</span>
           </div>
           {renderEquityCurve()}
         </div>
 
         {/* Executed Trade History Table */}
-        <div className="rounded-2xl border border-[#232327] bg-[#111113] p-4 shadow-lg space-y-3.5">
+        <div className="rounded-[22px] border border-[#232327] bg-[#111113] p-4 shadow-lg space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-white">Executed Trade History ({filtered.length})</h2>
             <div className="flex items-center gap-2">
@@ -247,7 +247,7 @@ export const JournalView: React.FC<Props> = ({
                     key={d}
                     onClick={() => setFilterDir(d)}
                     className={`px-2.5 py-1 rounded-lg font-semibold transition ${
-                      filterDir === d ? 'bg-[#2962ff] text-white' : 'text-[#8b9bb4] hover:text-white'
+                      filterDir === d ? 'bg-[#2962ff] text-white' : 'text-zinc-400 hover:text-white'
                     }`}
                   >
                     {d}
@@ -260,7 +260,7 @@ export const JournalView: React.FC<Props> = ({
                     key={o}
                     onClick={() => setFilterOutcome(o)}
                     className={`px-2.5 py-1 rounded-lg font-semibold transition ${
-                      filterOutcome === o ? 'bg-[#1d283d] text-white' : 'text-[#8b9bb4] hover:text-white'
+                      filterOutcome === o ? 'bg-[#1d283d] text-white' : 'text-zinc-400 hover:text-white'
                     }`}
                   >
                     {o === 'ALL' ? 'All' : o === 'WIN' ? 'Winners' : 'Losers'}
@@ -287,7 +287,7 @@ export const JournalView: React.FC<Props> = ({
               <tbody className="divide-y divide-[#151e30]">
                 {filtered.map((t) => (
                   <tr key={t.trade_id} className="hover:bg-[#131c2e]/70 transition">
-                    <td className="py-2.5 px-2.5 font-mono text-[#94a3b8]">{t.replay_date}</td>
+                    <td className="py-2.5 px-2.5 font-mono text-zinc-400">{t.replay_date}</td>
                     <td className="py-2.5 px-2.5 font-bold text-white">{t.instrument}</td>
                     <td className="py-2.5 px-2.5">
                       <span
@@ -301,13 +301,13 @@ export const JournalView: React.FC<Props> = ({
                         {t.direction}
                       </span>
                     </td>
-                    <td className="py-2.5 px-2.5 font-mono text-[#cbd5e1] tabular-nums">
+                    <td className="py-2.5 px-2.5 font-mono text-zinc-100 tabular-nums">
                       {t.entry_price} → {t.exit_price}
                     </td>
-                    <td className="py-2.5 px-2.5 font-mono text-[#94a3b8]">
+                    <td className="py-2.5 px-2.5 font-mono text-zinc-400">
                       {Number(t.lot_size ?? 0).toFixed(2)} · {t.leverage}x
                     </td>
-                    <td className="py-2.5 px-2.5 font-mono text-[#64748b] tabular-nums">
+                    <td className="py-2.5 px-2.5 font-mono text-zinc-500 tabular-nums">
                       -${(t.opening_fees + t.closing_fees).toFixed(2)}
                     </td>
                     <td
@@ -318,7 +318,7 @@ export const JournalView: React.FC<Props> = ({
                       {t.net_pnl >= 0 ? '+' : ''}${t.net_pnl.toFixed(2)}
                     </td>
                     <td className="py-2.5 px-2.5">
-                      <span className="px-2 py-0.5 rounded bg-[#162033] text-[#94a3b8] text-[10.5px] font-mono">
+                      <span className="px-2 py-0.5 rounded bg-[#162033] text-zinc-400 text-[10.5px] font-mono">
                         {t.closing_reason}
                       </span>
                     </td>
@@ -326,7 +326,7 @@ export const JournalView: React.FC<Props> = ({
                 ))}
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={8} className="py-10 text-center text-[#7c8da6]">
+                    <td colSpan={8} className="py-10 text-center text-zinc-400">
                       No closed trades match this filter yet. Place orders on the Live or Replay chart to build your ledger.
                     </td>
                   </tr>
@@ -338,7 +338,7 @@ export const JournalView: React.FC<Props> = ({
 
         {/* Strategy Notes & Replay Timestamp Bookmarks */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="rounded-2xl border border-[#232327] bg-[#111113] p-4 shadow-lg space-y-3">
+          <div className="rounded-[22px] border border-[#232327] bg-[#111113] p-4 shadow-lg space-y-3">
             <h2 className="text-sm font-bold text-white flex items-center gap-2">
               <FileText size={15} className="text-cyan-400" />
               <span>Add Strategy Note ({activeSymbol})</span>
@@ -384,10 +384,10 @@ export const JournalView: React.FC<Props> = ({
             </button>
           </div>
 
-          <div className="rounded-2xl border border-[#232327] bg-[#111113] p-4 shadow-lg space-y-3">
+          <div className="rounded-[22px] border border-[#232327] bg-[#111113] p-4 shadow-lg space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-white">Saved Playbook Notes ({notes.length})</h2>
-              <span className="text-[11px] text-[#7c8da6]">Click Jump to revisit candle</span>
+              <span className="text-[11px] text-zinc-400">Click Jump to revisit candle</span>
             </div>
             <div className="space-y-2.5 max-h-[250px] overflow-y-auto pr-1">
               {notes.map((n) => (
@@ -397,7 +397,7 @@ export const JournalView: React.FC<Props> = ({
                 >
                   <div className="space-y-1">
                     <div className="font-bold text-white">{n.strategy_name || n.instrument}</div>
-                    <div className="text-[#94a3b8] leading-relaxed">{n.observations}</div>
+                    <div className="text-zinc-400 leading-relaxed">{n.observations}</div>
                     {n.lessons && (
                       <div className="text-emerald-400 font-medium">Lesson: {n.lessons}</div>
                     )}
@@ -413,7 +413,7 @@ export const JournalView: React.FC<Props> = ({
                 </div>
               ))}
               {notes.length === 0 && (
-                <div className="rounded-xl border border-dashed border-[#1e2a40] py-8 text-center text-xs text-[#7c8da6]">
+                <div className="rounded-xl border border-dashed border-[#1e2a40] py-8 text-center text-xs text-zinc-400">
                   No strategy notes saved yet. Record observations during Live or Replay sessions to build your playbook.
                 </div>
               )}

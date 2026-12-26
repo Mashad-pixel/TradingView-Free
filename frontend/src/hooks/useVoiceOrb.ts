@@ -356,7 +356,7 @@ export function useVoiceOrb(options: {
         const u = new SpeechSynthesisUtterance(chunk);
         u.lang = "en-US";
         if (matched) u.voice = matched;
-        u.rate = preset.rate;
+        u.rate = Math.min(1.25, preset.rate + 0.08);
         u.pitch = preset.pitch;
         u.volume = preset.volume;
         if (idx === 0) {
@@ -411,6 +411,13 @@ export function useVoiceOrb(options: {
                 } catch {
                   // ignore
                 }
+                window.setTimeout(() => {
+                  try {
+                    window.speechSynthesis.cancel();
+                  } catch {
+                    // ignore
+                  }
+                }, 10);
                 if (speakWatchdogRef.current) {
                   window.clearTimeout(speakWatchdogRef.current);
                   speakWatchdogRef.current = 0;
@@ -1072,6 +1079,39 @@ export function useVoiceOrb(options: {
     };
     load();
     window.speechSynthesis.onvoiceschanged = load;
+  }, []);
+
+  useEffect(() => {
+    const hardStopSpeech = () => {
+      speakIdRef.current += 1;
+      utterancesRef.current = [];
+      utteranceRef.current = null;
+      if (speakWatchdogRef.current) {
+        window.clearTimeout(speakWatchdogRef.current);
+        speakWatchdogRef.current = 0;
+      }
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch {
+          // ignore
+        }
+      }
+      try {
+        recognitionRef.current?.abort();
+      } catch {
+        // ignore
+      }
+      recognitionRef.current = null;
+    };
+
+    window.addEventListener("beforeunload", hardStopSpeech);
+    window.addEventListener("pagehide", hardStopSpeech);
+    return () => {
+      window.removeEventListener("beforeunload", hardStopSpeech);
+      window.removeEventListener("pagehide", hardStopSpeech);
+      hardStopSpeech();
+    };
   }, []);
 
   useEffect(() => {

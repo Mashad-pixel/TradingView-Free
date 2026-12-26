@@ -615,6 +615,105 @@ async function evaluateSingleStep(
     }
   }
 
+  // 0a-intel. Real-time World Clock, Date, Market Hours & Chart Readout
+  const WORLD_TIMEZONES: Array<{ label: string; tz: string; patterns: RegExp[] }> = [
+    { label: 'New York (USA)', tz: 'America/New_York', patterns: [/\b(new\s*york|nyc|eastern|est|edt|usa|u\.s\.|united\s+states|america)\b/i] },
+    { label: 'Toronto (Canada)', tz: 'America/Toronto', patterns: [/\b(canada|toronto|ottawa|montreal)\b/i] },
+    { label: 'Vancouver (Canada)', tz: 'America/Vancouver', patterns: [/\bvancouver\b/i] },
+    { label: 'London (UK)', tz: 'Europe/London', patterns: [/\b(london|uk|britain|england|gmt|utc)\b/i] },
+    { label: 'Berlin (Germany)', tz: 'Europe/Berlin', patterns: [/\b(berlin|germany|cet|cest|frankfurt)\b/i] },
+    { label: 'Zurich (Switzerland)', tz: 'Europe/Zurich', patterns: [/\b(switzerland|swiss|zurich|geneva)\b/i] },
+    { label: 'Tokyo (Japan)', tz: 'Asia/Tokyo', patterns: [/\b(japan|tokyo|jst)\b/i] },
+    { label: 'Sydney (Australia)', tz: 'Australia/Sydney', patterns: [/\b(australia|sydney|melbourne)\b/i] },
+    { label: 'Auckland (New Zealand)', tz: 'Pacific/Auckland', patterns: [/\b(new\s*zealand|auckland|wellington)\b/i] },
+    { label: 'Delhi (India)', tz: 'Asia/Kolkata', patterns: [/\b(india|delhi|new\s*delhi|kolkata|mumbai|bengaluru|bangalore|chennai|hyderabad|ist)\b/i] },
+    { label: 'Dubai (UAE)', tz: 'Asia/Dubai', patterns: [/\b(dubai|uae|abu\s*dhabi)\b/i] },
+    { label: 'Singapore', tz: 'Asia/Singapore', patterns: [/\bsingapore\b/i] },
+    { label: 'Hong Kong', tz: 'Asia/Hong_Kong', patterns: [/\bhong\s*kong\b/i] },
+    { label: 'Los Angeles (USA)', tz: 'America/Los_Angeles', patterns: [/\b(los\s*angeles|san\s*francisco|california|pst|pdt)\b/i] },
+    { label: 'Chicago (USA)', tz: 'America/Chicago', patterns: [/\b(chicago|texas|cst|cdt)\b/i] },
+  ];
+
+  if (/\b(?:what(?:'s|\s+is)\s+(?:the\s+)?(?:current\s+)?time|current\s+time|time\s+in|time\s+is\s+it|tell\s+me\s+(?:the\s+)?time)\b/i.test(q)) {
+    const now = new Date();
+    const matchedZone = WORLD_TIMEZONES.find((z) => z.patterns.some((rx) => rx.test(q)));
+    if (matchedZone) {
+      const formatted = new Intl.DateTimeFormat('en-US', {
+        timeZone: matchedZone.tz,
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true,
+        weekday: 'long',
+      }).format(now);
+      return {
+        action: 'answer',
+        reply: `It is currently ${formatted} in ${matchedZone.label}.`,
+      };
+    }
+    const localFormatted = new Intl.DateTimeFormat('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+      weekday: 'long',
+    }).format(now);
+    return {
+      action: 'answer',
+      reply: `It is currently ${localFormatted}.`,
+    };
+  }
+
+  if (/\b(?:what(?:'s|\s+is)\s+(?:the\s+|today(?:'s)?\s+)?date|which\s+date|today(?:'s)?\s+date|what\s+day\s+is\s+it)\b/i.test(q)) {
+    const today = new Intl.DateTimeFormat('en-US', {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    }).format(new Date());
+    return {
+      action: 'answer',
+      reply: `Today is ${today}.`,
+    };
+  }
+
+  if (/\b(?:when\s+does\s+(?:the\s+)?market\s+(?:open|close)|market\s+(?:open|close|hours|session)|is\s+(?:the\s+)?market\s+open)\b/i.test(q)) {
+    const now = new Date();
+    const utcDay = now.getUTCDay(); // 0=Sun, 5=Fri, 6=Sat
+    const utcHour = now.getUTCHours();
+    const isClosed =
+      utcDay === 6 || (utcDay === 5 && utcHour >= 22) || (utcDay === 0 && utcHour < 22);
+    const status = isClosed ? 'right now the market is closed for the weekend' : 'right now the market is open';
+    return {
+      action: 'answer',
+      reply: `Forex and metals trade 24 hours a day, 5 days a week—opening Sunday at 5 PM Eastern (22:00 UTC) and closing Friday at 5 PM Eastern (22:00 UTC). Major sessions: London 3 AM to 12 PM ET, New York 8 AM to 5 PM ET, Tokyo 7 PM to 4 AM ET, and Sydney 5 PM to 2 AM ET. ${status.charAt(0).toUpperCase() + status.slice(1)}.`,
+    };
+  }
+
+  if (/\b(?:read|analyze|analyse|explain|describe)\s+(?:the\s+|this\s+|my\s+)?chart\b/i.test(q) || /\bwhat\s+is\s+(?:the\s+)?chart\s+doing\b/i.test(q)) {
+    const tk = ctx.liveTickers?.[ctx.symbol];
+    const px = ctx.currentPrice !== null ? fmtPrice(ctx.currentPrice, ctx.precision) : tk ? fmtPrice(tk.price, tk.price_precision) : null;
+    const chgPart = tk
+      ? ` Today it is ${tk.change_pct >= 0 ? 'up' : 'down'} ${Math.abs(tk.change_pct).toFixed(2)}%.`
+      : '';
+    const bidAsk =
+      ctx.bid !== null && ctx.ask !== null
+        ? ` Bid is ${fmtPrice(ctx.bid, ctx.precision)} and ask is ${fmtPrice(ctx.ask, ctx.precision)}.`
+        : '';
+    const indPart =
+      ctx.activeIndicators.length > 0
+        ? ` Active indicators: ${ctx.activeIndicators.map((i) => i.name).join(', ')}.`
+        : ' No indicators are currently applied.';
+    const posPart =
+      ctx.positions.filter((p) => p.symbol === ctx.symbol).length > 0
+        ? ` You have ${ctx.positions.filter((p) => p.symbol === ctx.symbol).length} open position on ${ctx.symbol}.`
+        : '';
+    return {
+      action: 'answer',
+      reply: px
+        ? `You are looking at ${ctx.displayName || ctx.symbol} on the ${ctx.timeframe} ${ctx.chartType.toLowerCase()} chart, currently trading at ${px}.${chgPart}${bidAsk}${indPart}${posPart}`
+        : `You are on ${ctx.symbol} (${ctx.timeframe}), and price data is still loading.${indPart}`,
+    };
+  }
+
   // 0a-theme. Switch Dark / Light mode from ANY page (triggers Solar Eclipse overlay!)
   if (/\b(?:light\s+mode|day\s+mode|white\s+mode|bright\s+mode)\b/i.test(q)) {
     return {
@@ -1942,6 +2041,20 @@ function parseNewsOrdinalIndex(q: string): { index: number; isLast: boolean; lab
       action: 'answer',
       reply:
         `Hi! Say "${WAKE_WORD_DISPLAY}" anytime to summon me. Ask if any trades have been taken, say "check my stats" or "open my journal", ask for your account balance or chart price, switch instruments or timeframes, add indicators, or navigate anywhere on TradingView 2.0.`,
+    };
+  }
+
+  // 16b. Human emotions, thinking fillers & casual acknowledgments
+  if (/^(?:hmm+|hm+|uh+|um+|eh+|let'?s\s+see|one\s+sec|hold\s+on|give\s+me\s+a\s+moment|thinking|just\s+a\s+second)[.!?]*$/i.test(q)) {
+    return {
+      action: 'answer',
+      reply: 'Mm-hmm, take your time—I am right here.',
+    };
+  }
+  if (/^(?:nice|cool|awesome|great|good|sweet|perfect|got\s+it|makes\s+sense|interesting|oh|ah|wow|whoa|alright|okay|ok|fair\s+enough|sounds\s+good)[.!?]*$/i.test(q)) {
+    return {
+      action: 'answer',
+      reply: 'Got it. What would you like to do next?',
     };
   }
 

@@ -693,4 +693,33 @@ describe('TradingView 2.0 Voice Assistant', () => {
       label: 'save changes',
     });
   });
+
+  it('answers world timezones, date, market hours, chart readout, and human emotions naturally', async () => {
+    const ctx = makeContext();
+
+    const ny = await evaluateWebsiteVoiceQuery("what's the current time in New York", ctx);
+    expect(ny.reply).toContain('New York (USA)');
+
+    const delhi = await evaluateWebsiteVoiceQuery('time in Delhi', ctx);
+    expect(delhi.reply).toContain('Delhi (India)');
+
+    const tokyo = await evaluateWebsiteVoiceQuery('what is the time in Tokyo', ctx);
+    expect(tokyo.reply).toContain('Tokyo (Japan)');
+
+    const dateRes = await evaluateWebsiteVoiceQuery('which date is it', ctx);
+    expect(dateRes.reply).toContain('Today is');
+
+    const mkt = await evaluateWebsiteVoiceQuery('when does the market open', ctx);
+    expect(mkt.reply).toContain('Sunday at 5 PM Eastern');
+
+    const readChart = await evaluateWebsiteVoiceQuery('read the chart', ctx);
+    expect(readChart.reply).toContain('Gold Spot / US Dollar');
+    expect(readChart.reply).toContain('2,655.40');
+
+    const hmm = await evaluateWebsiteVoiceQuery('hmm', ctx);
+    expect(hmm.reply).not.toContain('only answer questions');
+
+    const letsSee = await evaluateWebsiteVoiceQuery("let's see", ctx);
+    expect(letsSee.reply).not.toContain('only answer questions');
+  });
 });
