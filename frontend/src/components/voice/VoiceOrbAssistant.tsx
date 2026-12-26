@@ -21,7 +21,7 @@ export const VoiceOrbAssistant: React.FC<VoiceOrbAssistantProps> = ({ context, o
   const voice = useVoiceOrb({
     onTranscript: (text) => evaluateWebsiteVoiceQuery(text, context),
     onNavigate: (_path, result) => onExecuteResult(result),
-    defaultVoice: 'nova',
+    defaultVoice: 'atlas',
     wakePhraseEnabled: true,
   });
 
