@@ -10,7 +10,7 @@ from ...analytics.risk_alerts import RiskLimits
 from ...analytics.risk_attribution import DEFAULT_LOOKBACK, MAX_LOOKBACK, MIN_LOOKBACK
 from ...analytics.risk_service import alerts_for_engine, attribution_for_engine, monte_carlo_for_engine
 from ...trading.trading_engine import PaperTradingEngine
-from ..dependencies import get_engine, resolve_uid
+from ..dependencies import get_engine, persist_user, resolve_uid, store
 
 router = APIRouter(prefix="/api", tags=["trading"])
 
@@ -19,11 +19,25 @@ def _fast_json(payload) -> Response:
     return Response(content=json.dumps(payload, separators=(",", ":")), media_type="application/json")
 
 
+def _ensure_order_context(eng, symbol: str):
+    """Guarantees replay clock and mark price exist even on cold Vercel serverless containers."""
+    if not eng.clock:
+        eng.start_replay(symbol=symbol, mode="LATEST", timeframe="15m", reset_account=False)
+    mark = eng.mark_prices.get(symbol)
+    if mark is None:
+        df = store.load_candles(symbol, "15m")
+        if df is not None and not df.empty:
+            mark = Decimal(str(df.iloc[-1]["close"]))
+            eng.mark_prices[symbol] = mark
+    return mark
+
+
 @router.post("/account/new")
 def create_account(req: AccountCreateReq, uid: str = Depends(resolve_uid)):
     eng = get_engine(uid)
     try:
         eng.trading = PaperTradingEngine(initial_capital=Decimal(str(req.initial_capital)), account_name=req.name)
+        persist_user(uid, force=True)
         return _fast_json(eng.get_state_payload())
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -32,9 +46,10 @@ def create_account(req: AccountCreateReq, uid: str = Depends(resolve_uid)):
 @router.post("/orders/preview")
 def preview_order(req: OrderCreateReq, uid: str = Depends(resolve_uid)):
     eng = get_engine(uid)
-    if not eng.clock:
-        raise HTTPException(status_code=400, detail="Start replay before previewing orders.")
-    mark = eng.mark_prices.get(req.symbol)
+    try:
+        mark = _ensure_order_context(eng, req.symbol)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     if mark is None:
         raise HTTPException(status_code=400, detail=f"No historical replay price available for {req.symbol}")
     try:
@@ -57,9 +72,10 @@ def preview_order(req: OrderCreateReq, uid: str = Depends(resolve_uid)):
 @router.post("/orders")
 def place_order(req: OrderCreateReq, uid: str = Depends(resolve_uid)):
     eng = get_engine(uid)
-    if not eng.clock:
-        raise HTTPException(status_code=400, detail="Start replay before placing historical orders.")
-    mark = eng.mark_prices.get(req.symbol)
+    try:
+        mark = _ensure_order_context(eng, req.symbol)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     if mark is None:
         raise HTTPException(status_code=400, detail=f"No historical replay price available for {req.symbol}")
     try:
@@ -74,6 +90,7 @@ def place_order(req: OrderCreateReq, uid: str = Depends(resolve_uid)):
             trailing_stop_distance=Decimal(str(req.trailing_stop_distance)) if req.trailing_stop_distance is not None else None,
             mark_prices=eng.mark_prices,
         )
+        persist_user(uid, force=True)
         return _fast_json({**res, "state": eng.get_state_payload()})
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc))

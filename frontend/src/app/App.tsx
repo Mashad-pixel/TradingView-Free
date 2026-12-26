@@ -124,12 +124,11 @@ export default function App() {
     }
   }, [theme]);
 
-  // Show TradingView 2.0 demo loading screen for exactly 0.25s on open and view switches
+  // Show TradingView 2.0 demo loading screen for 0.25s on initial open only (no lag on tab switches)
   useEffect(() => {
-    setShowSplash(true);
     const id = window.setTimeout(() => setShowSplash(false), 250);
     return () => window.clearTimeout(id);
-  }, [activeView]);
+  }, []);
   const [instruments, setInstruments] = useState<InstrumentSpec[]>([]);
   const [symbol, setSymbol] = useState('XAU/USD');
   const [timeframe, setTimeframe] = useState<Timeframe>('15m');
@@ -314,12 +313,12 @@ export default function App() {
     })();
   }, []);
 
-  // Poll all 10 live markets continuously so Watchlist, Explore, Ticker Strip, and Voice Orb stay live
+  // Poll live markets every 8s (and pause when tab is hidden) so Vercel serverless & UI stay fast
   useEffect(() => {
     let alive = true;
     let inFlight = false;
     const pullTickers = async () => {
-      if (inFlight) return;
+      if (inFlight || (typeof document !== 'undefined' && document.hidden)) return;
       inFlight = true;
       try {
         const res = await api.listLiveMarkets();
@@ -334,7 +333,7 @@ export default function App() {
       }
     };
     void pullTickers();
-    const id = window.setInterval(pullTickers, 1300);
+    const id = window.setInterval(pullTickers, 8000);
     return () => {
       alive = false;
       window.clearInterval(id);
@@ -364,16 +363,21 @@ export default function App() {
 
   useEffect(() => {
     if (!isPlaying || liveMode) return;
-    const ms = Math.max(60, Math.round(1000 / Math.max(0.25, speed)));
+    const ms = Math.max(120, Math.round(1000 / Math.max(0.25, speed)));
     let inFlight = false;
+    let consecutiveErrors = 0;
     const id = window.setInterval(async () => {
       if (inFlight) return;
       inFlight = true;
       try {
         const next = await api.stepForward();
+        consecutiveErrors = 0;
         applyState(next);
       } catch {
-        await api.pause().then(applyState).catch(() => {});
+        consecutiveErrors += 1;
+        if (consecutiveErrors >= 3) {
+          await api.pause().then(applyState).catch(() => {});
+        }
       } finally {
         inFlight = false;
       }
@@ -385,7 +389,7 @@ export default function App() {
     if (!liveMode) return;
     let inFlight = false;
     const id = window.setInterval(async () => {
-      if (inFlight) return;
+      if (inFlight || (typeof document !== 'undefined' && document.hidden)) return;
       inFlight = true;
       try {
         const next = await api.pollLive();
@@ -395,7 +399,7 @@ export default function App() {
       } finally {
         inFlight = false;
       }
-    }, 1200);
+    }, 4000);
     return () => window.clearInterval(id);
   }, [liveMode, applyState]);
 
