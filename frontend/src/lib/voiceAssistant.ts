@@ -2184,13 +2184,15 @@ export async function evaluateWebsiteVoiceQuery(
     if (d.result.command && d.result.command.type !== 'dismiss_orb') commands.push(d.result.command);
   }
 
-  const spoken: string[] = [`Okay, I went through ${steps.length} steps.`];
+  const spoken: string[] = [];
   done.forEach((d, i) => {
-    const lead = i === 0 ? 'First, ' : i === done.length - 1 ? 'Finally, ' : 'Then, ';
-    spoken.push(`${lead}${lowerFirst(d.result.reply)}`);
+    const cleanReply = d.result.reply.replace(/\.+$/, '');
+    if (!cleanReply) return;
+    const lead = done.length > 1 ? (i === 0 ? 'First, ' : i === done.length - 1 ? 'Finally, ' : 'Next, ') : '';
+    spoken.push(`${lead}${lowerFirst(cleanReply)}.`);
   });
-  for (const s of skipped) {
-    spoken.push(`I skipped "${s}" because I can only help with things inside TradingView 2.0.`);
+  if (skipped.length > 0) {
+    spoken.push(`Sorry, I couldn't handle ${skipped.length === 1 ? 'one step' : `${skipped.length} steps`} in this website.`);
   }
 
   const lastPath = [...done].reverse().find((d) => d.result.path)?.result.path;

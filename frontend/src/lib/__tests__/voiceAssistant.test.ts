@@ -186,9 +186,8 @@ describe('Multi-step requests and loss analysis', () => {
     );
     expect(res.stepCount).toBe(3);
     expect(res.commands).toEqual([{ type: 'navigate_view', view: 'journal' }]);
-    expect(res.reply).toContain('went through 3 steps');
     expect(res.reply).toContain('Trade Journal');
-    expect(res.reply).toContain('I skipped "go to this street"');
+    expect(res.reply).toContain('one step');
     expect(res.reply).toContain('losing trade');
   });
 

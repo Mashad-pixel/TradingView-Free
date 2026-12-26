@@ -669,8 +669,15 @@ export function useVoiceOrb(options: {
       }
     };
 
-    const scheduleSubmitAfterSilence = (delayMs = 2200) => {
+    const scheduleSubmitAfterSilence = (spokenText: string) => {
       clearSilenceTimer();
+      // If user paused on an incomplete lead-in word ("open", "go to", "switch to", "and"), wait 2.2s.
+      // Otherwise submit quickly in 450ms so Jarvis feels instant.
+      const endsIncomplete =
+        /\b(?:open|go|go\s+to|switch|switch\s+to|change|change\s+(?:my|the)|update|set|search|search\s+for|find|read|read\s+(?:me|the)|click|press|tap|buy|sell|zoom|scroll|write|save|and|then|to|for|the|my|a|an)$/i.test(
+          spokenText.trim()
+        );
+      const delayMs = endsIncomplete ? 2200 : 450;
       silenceTimer = window.setTimeout(() => {
         silenceTimer = 0;
         const pending = latestTranscriptRef.current.trim();
@@ -689,6 +696,7 @@ export function useVoiceOrb(options: {
     };
 
     rec.onresult = (ev: SpeechRecognitionEventLike) => {
+      if (handledFinalRef.current) return;
       const results = Array.from(ev.results);
       const text = results.map((r) => r[0]?.transcript ?? "").join(" ").replace(/\s+/g, " ").trim();
       latestTranscriptRef.current = text;
@@ -699,9 +707,8 @@ export function useVoiceOrb(options: {
         setMicError(null);
       }
 
-      if (text.length > 0 && !handledFinalRef.current) {
-        // Wait 2.2s after the user's last spoken word so pauses like "open ... profile" combine naturally
-        scheduleSubmitAfterSilence(2200);
+      if (text.length > 0) {
+        scheduleSubmitAfterSilence(text);
       }
     };
 
@@ -736,15 +743,11 @@ export function useVoiceOrb(options: {
 
     rec.onend = () => {
       clearSilenceTimer();
+      if (handledFinalRef.current) return;
       const pending = latestTranscriptRef.current.trim();
-      if (!handledFinalRef.current && pending.length > 0) {
-        // Give user the 2.2s pause window even if browser ended the stream early
-        window.setTimeout(() => {
-          if (!handledFinalRef.current && mountedRef.current && latestTranscriptRef.current.trim() === pending) {
-            handledFinalRef.current = true;
-            void submitQuery(pending);
-          }
-        }, 450);
+      if (pending.length > 0) {
+        handledFinalRef.current = true;
+        void submitQuery(pending);
       } else if (orbVisibleRef.current && modeRef.current === "command_listening") {
         // Keep listening continuously while Orb is open until the user says "exit" / "go" / "thank you, you can leave"
         stopAudioMeter();
