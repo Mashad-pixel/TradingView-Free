@@ -1228,11 +1228,36 @@ export default function App() {
         break;
       }
       case 'set_capital': {
-        void runAction(async () => {
-          const next = await api.createAccount(cmd.amount, 'TradingView 2.0 Account');
-          setState(next);
-          setInfoMsg(`Initial capital updated to $${cmd.amount.toLocaleString('en-US')}.`);
-        });
+        // Optimistically update visible balance/equity immediately, then sync with backend
+        setState((prev) => ({
+          ...prev,
+          positions: [],
+          pending_orders: [],
+          analytics: prev.analytics
+            ? {
+                ...prev.analytics,
+                account: {
+                  ...prev.analytics.account,
+                  initial_capital: cmd.amount,
+                  current_balance: cmd.amount,
+                  current_equity: cmd.amount,
+                  available_margin: cmd.amount,
+                  used_margin: 0,
+                  realized_pnl: 0,
+                  unrealized_pnl: 0,
+                  net_pnl: 0,
+                  return_percentage: 0,
+                },
+              }
+            : prev.analytics,
+        }));
+        setInfoMsg(`Initial capital updated to $${cmd.amount.toLocaleString('en-US')}.`);
+        void api
+          .createAccount(cmd.amount, 'TradingView 2.0 Account')
+          .then((next) => setState(next))
+          .catch(() => {
+            // Keep optimistic update if backend is temporarily unreachable
+          });
         break;
       }
       case 'jump_replay_time': {

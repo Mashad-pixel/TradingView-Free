@@ -354,9 +354,9 @@ export function useVoiceOrb(options: {
       const matched = voiceMapRef.current[id];
       const utts = chunks.map((chunk, idx) => {
         const u = new SpeechSynthesisUtterance(chunk);
-        u.lang = "en-US";
+        u.lang = matched?.lang || "en-GB";
         if (matched) u.voice = matched;
-        u.rate = Math.min(1.25, preset.rate + 0.08);
+        u.rate = Math.min(1.22, preset.rate + 0.04);
         u.pitch = preset.pitch;
         u.volume = preset.volume;
         if (idx === 0) {
@@ -392,16 +392,12 @@ export function useVoiceOrb(options: {
             if (speakIdRef.current !== myId || modeRef.current !== "speaking") return;
             for (let i = ev.resultIndex ?? 0; i < ev.results.length; i++) {
               const phrase = (ev.results[i]?.[0]?.transcript || "").trim().toLowerCase();
+              // Only interrupt on explicit stop words or wake word — never on Jarvis's own speaker echo
               const isStopOnly =
-                /\b(stop|stop\s+talking|stop\s+speaking|be\s+quiet|shut\s+up|quiet|silence|hush|hold\s+on|enough|cancel)\b/.test(
+                /\b(stop|stop\s+talking|stop\s+speaking|be\s+quiet|shut\s+up|quiet|silence|hush|hold\s+on|enough|cancel|hey\s+jarvis|jarvis\s+stop)\b/.test(
                   phrase
                 );
-              const isNewCommand =
-                ev.results[i]?.isFinal &&
-                /\b(open|go\s+to|search|change|switch|read|buy|sell|scroll|zoom|take\s+a?\s*screenshot|write\s+down|log\s*out|sign\s*out|click|press|update|set|check|show|close|hide|add|clear|light\s+mode|dark\s+mode)\b/.test(
-                  phrase
-                );
-              if (isStopOnly || isNewCommand) {
+              if (isStopOnly) {
                 try {
                   rec.onresult = null;
                   rec.onend = null;
@@ -434,18 +430,12 @@ export function useVoiceOrb(options: {
                 setOutputVol(0.15);
                 modeRef.current = "idle";
                 setOrbState("idle");
-                if (isNewCommand && !isStopOnly) {
-                  const fullCmd = (ev.results[i]?.[0]?.transcript || "").trim();
-                  setTranscript(fullCmd);
-                  void submitQuery(fullCmd);
-                } else {
-                  setTranscript("Stopped");
-                  window.setTimeout(() => {
-                    if (mountedRef.current && modeRef.current === "idle") {
-                      void startCommandListeningRef.current();
-                    }
-                  }, 120);
-                }
+                setTranscript("Stopped");
+                window.setTimeout(() => {
+                  if (mountedRef.current && modeRef.current === "idle") {
+                    void startCommandListeningRef.current();
+                  }
+                }, 100);
                 return;
               }
             }
@@ -652,9 +642,6 @@ export function useVoiceOrb(options: {
     setTranscript("");
     setListening(true);
 
-    // Run live RMS volume meter in parallel so SHDR-18 reacts visually to the user's voice
-    void startAudioMeter();
-
     const rec = new SR();
     recognitionRef.current = rec;
     rec.lang = "en-US";
@@ -669,15 +656,14 @@ export function useVoiceOrb(options: {
       }
     };
 
-    const scheduleSubmitAfterSilence = (spokenText: string) => {
+    const scheduleSubmitAfterSilence = (spokenText: string, hasFinal: boolean) => {
       clearSilenceTimer();
-      // If user paused on an incomplete lead-in word ("open", "go to", "switch to", "and"), wait 2.2s.
-      // Otherwise submit quickly in 450ms so Jarvis feels instant.
       const endsIncomplete =
         /\b(?:open|go|go\s+to|switch|switch\s+to|change|change\s+(?:my|the)|update|set|search|search\s+for|find|read|read\s+(?:me|the)|click|press|tap|buy|sell|zoom|scroll|write|save|from|and|then|to|for|the|my|a|an|with|at|when|it)$/i.test(
           spokenText.trim()
         );
-      const delayMs = endsIncomplete ? 2400 : 1400;
+      // Crisp 750ms after a final complete phrase; 1600ms if pausing on a lead-in word
+      const delayMs = endsIncomplete ? 1600 : hasFinal ? 750 : 1100;
       silenceTimer = window.setTimeout(() => {
         silenceTimer = 0;
         const pending = latestTranscriptRef.current.trim();
@@ -699,6 +685,7 @@ export function useVoiceOrb(options: {
       if (handledFinalRef.current) return;
       const results = Array.from(ev.results);
       const text = results.map((r) => r[0]?.transcript ?? "").join(" ").replace(/\s+/g, " ").trim();
+      const last = results[results.length - 1];
       latestTranscriptRef.current = text;
       setTranscript(text);
       if (networkFailRef.current > 0) {
@@ -708,7 +695,7 @@ export function useVoiceOrb(options: {
       }
 
       if (text.length > 0) {
-        scheduleSubmitAfterSilence(text);
+        scheduleSubmitAfterSilence(text, Boolean(last?.isFinal));
       }
     };
 
