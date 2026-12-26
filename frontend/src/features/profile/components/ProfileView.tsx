@@ -44,11 +44,18 @@ function loadSavedProfile(): Partial<Omit<ProfileUpdateRequest, 'nonce'>> {
   }
 }
 
+export interface ProfileNavRequest {
+  section: 'overview' | 'settings';
+  tab?: 'profile' | 'notifications' | 'security' | 'appearance' | 'billing' | 'integrations' | 'danger';
+  nonce: number;
+}
+
 interface Props {
   analytics?: AnalyticsPayload;
   positionsCount?: number;
   sessionsCount: number;
   profileUpdateReq?: ProfileUpdateRequest | null;
+  profileNavReq?: ProfileNavRequest | null;
   onOpenSettings: () => void;
   onOpenSessions: () => void;
   onOpenData: () => void;
@@ -73,6 +80,7 @@ export const ProfileView: React.FC<Props> = ({
   positionsCount = 0,
   sessionsCount,
   profileUpdateReq = null,
+  profileNavReq = null,
   onOpenSettings,
   onOpenSessions,
   onOpenData,
@@ -119,6 +127,12 @@ export const ProfileView: React.FC<Props> = ({
     setSettingsTab('profile');
     showToast('Profile updated by Orb');
   }, [profileUpdateReq]);
+
+  useEffect(() => {
+    if (!profileNavReq) return;
+    setSection(profileNavReq.section);
+    if (profileNavReq.tab) setSettingsTab(profileNavReq.tab);
+  }, [profileNavReq]);
 
   useEffect(() => {
     try {

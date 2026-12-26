@@ -12,7 +12,7 @@ import { WatchlistView } from '../features/watchlist/components/WatchlistView';
 import { ExploreView } from '../features/explore/components/ExploreView';
 import { NewsView } from '../features/news/components/NewsView';
 import { JournalView } from '../features/journal/components/JournalView';
-import { ProfileView, type ProfileUpdateRequest } from '../features/profile/components/ProfileView';
+import { ProfileView, type ProfileNavRequest, type ProfileUpdateRequest } from '../features/profile/components/ProfileView';
 import { HaloSuiteView, type HaloSubView } from '../features/halo/HaloSuiteView';
 import { BacktestView } from '../features/backtest/components/BacktestView';
 import { BottomWorkspaceDock, DockTab } from '../components/panels/BottomWorkspaceDock';
@@ -88,7 +88,9 @@ export default function App() {
   const [haloSubViewReq, setHaloSubViewReq] = useState<{ view: HaloSubView; authMode?: 'signup' | 'signin'; nonce: number } | null>(null);
   const [searchQueryReq, setSearchQueryReq] = useState<{ query: string; nonce: number } | null>(null);
   const [profileUpdateReq, setProfileUpdateReq] = useState<ProfileUpdateRequest | null>(null);
-  const [pendingConfirm, setPendingConfirm] = useState<'logout' | null>(null);
+  const [profileNavReq, setProfileNavReq] = useState<ProfileNavRequest | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<'logout' | 'save_note' | null>(null);
+  const [pendingNoteText, setPendingNoteText] = useState<string | null>(null);
   const [uiZoom, setUiZoom] = useState<number>(1);
   const [instruments, setInstruments] = useState<InstrumentSpec[]>([]);
   const [symbol, setSymbol] = useState('XAU/USD');
@@ -1092,6 +1094,58 @@ export default function App() {
         });
         break;
       }
+      case 'open_profile_section':
+        prevViewRef.current = activeView;
+        setActiveView('profile');
+        setProfileNavReq({ section: cmd.section, tab: cmd.tab, nonce: Date.now() });
+        break;
+      case 'request_save_note':
+        setPendingNoteText(cmd.content);
+        setPendingConfirm('save_note');
+        openDockSection('notes');
+        setInfoMsg(`Draft note ready — say "yes" to save or "no" to cancel: ${cmd.content}`);
+        break;
+      case 'confirm_save_note': {
+        const text = (pendingNoteText || '').trim();
+        setPendingConfirm(null);
+        setPendingNoteText(null);
+        if (text) {
+          void api
+            .saveNote({
+              instrument: symbol,
+              strategy_name: 'Orb Voice Note',
+              observations: text,
+              mistakes: '',
+              lessons: '',
+            })
+            .then(() => api.listNotes())
+            .then((list) => {
+              setNotes(list);
+              setInfoMsg('Note saved to Journal!');
+            })
+            .catch(() => {
+              setNotes((prev) => [
+                {
+                  note_id: `LOCAL-${Date.now()}`,
+                  instrument: symbol,
+                  strategy_name: 'Orb Voice Note',
+                  observations: text,
+                  mistakes: '',
+                  lessons: '',
+                  created_at: new Date().toISOString(),
+                },
+                ...prev,
+              ]);
+              setInfoMsg('Note saved to Journal!');
+            });
+        }
+        break;
+      }
+      case 'cancel_save_note':
+        setPendingConfirm(null);
+        setPendingNoteText(null);
+        setInfoMsg('Note discarded.');
+        break;
       case 'request_logout_confirm':
         setPendingConfirm('logout');
         setInfoMsg('Confirm logout: say "yes" to log out or "no" to cancel.');
@@ -1338,6 +1392,7 @@ export default function App() {
           positionsCount={(state.positions || []).length}
           sessionsCount={sessions.length}
           profileUpdateReq={profileUpdateReq}
+          profileNavReq={profileNavReq}
           onOpenSettings={() => setSettingsOpen(true)}
           onOpenSessions={() => openDockSection('sessions')}
           onOpenData={() => openDockSection('data')}
@@ -1968,7 +2023,7 @@ export default function App() {
         )}
 
         {/* Slim 9-Tab Obsidian Bottom Navigation */}
-        <nav className="h-[34px] grid grid-cols-9 bg-[#070708] border-t border-[#1f1f23] px-1 text-[10.5px] font-medium">
+        <nav className="shrink-0 relative z-40 h-[34px] grid grid-cols-9 bg-[#070708] border-t border-[#1f1f23] px-1 text-[10.5px] font-medium">
           {(
             [
               ['halo', 'Search', <Sparkles size={13} />],

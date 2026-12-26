@@ -265,14 +265,20 @@ export const HaloSuiteView: React.FC<Props> = ({
     const resize = () => {
       const rect = root.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
-      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      const cw = Math.max(1, Math.floor(rect.width));
+      const ch = Math.max(1, Math.floor(rect.height));
+      canvas.width = Math.floor(cw * dpr);
+      canvas.height = Math.floor(ch * dpr);
+      canvas.style.width = `${cw}px`;
+      canvas.style.height = `${ch}px`;
       const ctx = canvas.getContext('2d');
       if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
     resize();
     window.addEventListener('resize', resize);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
+    ro?.observe(root);
 
     let rafId = 0;
     const draw = () => {
@@ -286,12 +292,16 @@ export const HaloSuiteView: React.FC<Props> = ({
       timeRef.current += 0.016 * speedFactor;
       const flowTime = timeRef.current;
       ctx.clearRect(0, 0, w, h);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, w, h);
+      ctx.clip();
 
       const cx = w * 0.5;
       const cy = h * 0.5;
       const waistHalfW = Math.min(w * 0.16, 215) * cfg.waistTightness;
       const spreadX = w * 0.65;
-      const spreadY = h * 0.58;
+      const spreadY = h * 0.52;
       const streams = streamsRef.current;
 
       for (let s = 0; s < streams.length; s++) {
@@ -303,12 +313,12 @@ export const HaloSuiteView: React.FC<Props> = ({
           const t = (d / st.dots + (flowTime * 0.18 * st.speedMul + st.phase * 0.12)) % 1;
           const xOffset = st.u * (waistHalfW + Math.pow(t, 2.08) * spreadX);
           const yStart = h * 0.03;
-          const yOuter = spreadY * (0.96 + 0.16 * Math.abs(st.u));
+          const yOuter = spreadY * (0.94 + 0.12 * Math.abs(st.u));
           const yOffset = st.side * (yStart + Math.pow(t, 1.12) * yOuter);
 
           const x = cx + xOffset;
           const y = cy + yOffset;
-          if (x < -12 || x > w + 12 || y < -12 || y > h + 12) continue;
+          if (x < 4 || x > w - 4 || y < 4 || y > h - 6) continue;
 
           const pulsePos = (flowTime * 0.58 * st.speedMul + st.phase) % 1;
           const distPulse = Math.abs(t - pulsePos);
@@ -334,6 +344,7 @@ export const HaloSuiteView: React.FC<Props> = ({
           ctx.fill();
         }
       }
+      ctx.restore();
 
       rafId = window.requestAnimationFrame(draw);
     };
@@ -341,6 +352,7 @@ export const HaloSuiteView: React.FC<Props> = ({
     rafId = window.requestAnimationFrame(draw);
     return () => {
       window.removeEventListener('resize', resize);
+      ro?.disconnect();
       window.cancelAnimationFrame(rafId);
     };
   }, [subView]);

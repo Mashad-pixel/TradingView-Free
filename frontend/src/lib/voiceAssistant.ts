@@ -78,6 +78,14 @@ export type VoiceWebsiteCommand =
       username?: string;
       bio?: string;
     }
+  | {
+      type: 'open_profile_section';
+      section: 'overview' | 'settings';
+      tab?: 'profile' | 'notifications' | 'security' | 'appearance' | 'billing' | 'integrations' | 'danger';
+    }
+  | { type: 'request_save_note'; content: string }
+  | { type: 'confirm_save_note' }
+  | { type: 'cancel_save_note' }
   | { type: 'request_logout_confirm' }
   | { type: 'confirm_logout' }
   | { type: 'cancel_logout' }
@@ -132,7 +140,7 @@ export interface WebsiteVoiceContext {
   unreadAlertsCount: number;
   liveTickers?: Record<string, MarketTickerSnapshot>;
   liveNews?: LiveNewsItem[];
-  pendingConfirmation?: 'logout' | null;
+  pendingConfirmation?: 'logout' | 'save_note' | null;
 }
 
 export const WAKE_WORD_DISPLAY = 'Orb';
@@ -495,6 +503,42 @@ export function parseTradeOrderCommand(
   };
 }
 
+export function polishNoteGrammar(raw: string): string {
+  let s = raw
+    .replace(/\b(?:um+|uh+|er+|ah+)\b[,\s]*/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/\s+([.,!?;:])/g, '$1')
+    .trim();
+  if (!s) return '';
+
+  const fixes: Array<[RegExp, string]> = [
+    [/\bi\b/g, 'I'],
+    [/\bim\b/gi, "I'm"],
+    [/\bive\b/gi, "I've"],
+    [/\bill\b/gi, "I'll"],
+    [/\bid\b/gi, "I'd"],
+    [/\bdont\b/gi, "don't"],
+    [/\bdidnt\b/gi, "didn't"],
+    [/\bdoesnt\b/gi, "doesn't"],
+    [/\bcant\b/gi, "can't"],
+    [/\bwont\b/gi, "won't"],
+    [/\bwasnt\b/gi, "wasn't"],
+    [/\bwerent\b/gi, "weren't"],
+    [/\bisnt\b/gi, "isn't"],
+    [/\barent\b/gi, "aren't"],
+    [/\bshouldnt\b/gi, "shouldn't"],
+    [/\bwouldnt\b/gi, "wouldn't"],
+    [/\bcouldnt\b/gi, "couldn't"],
+  ];
+  for (const [rx, rep] of fixes) s = s.replace(rx, rep);
+
+  s = s.charAt(0).toUpperCase() + s.slice(1);
+  s = s.replace(/([.!?]\s+)([a-z])/g, (_, p1, p2) => p1 + p2.toUpperCase());
+
+  if (!/[.!?]$/.test(s)) s += '.';
+  return s;
+}
+
 async function evaluateSingleStep(
   rawText: string,
   ctx: WebsiteVoiceContext
@@ -523,7 +567,25 @@ async function evaluateSingleStep(
 
   const q = trimmed.toLowerCase();
 
-  // 0. Pending confirmation handling (e.g. Logout permission check)
+  // 0. Pending confirmation handling (Logout or Save Journal Note)
+  if (ctx.pendingConfirmation === 'save_note') {
+    if (/^(?:yes|yeah|yep|yup|sure|ok|okay|save|save\s+it|confirm|go\s+ahead|do\s+it|submit|enter|please\s+save)[.!?]*$/i.test(q)) {
+      return {
+        action: 'navigate',
+        path: '/notes',
+        command: { type: 'confirm_save_note' },
+        reply: 'Saved your note to the Journal.',
+      };
+    }
+    if (/^(?:no|nope|cancel|stop|don'?t|do\s+not|discard|never\s*mind)[.!?]*$/i.test(q)) {
+      return {
+        action: 'answer',
+        command: { type: 'cancel_save_note' },
+        reply: 'Cancelled. I did not save that note.',
+      };
+    }
+  }
+
   if (ctx.pendingConfirmation === 'logout') {
     if (/^(?:yes|yeah|yep|yup|sure|ok|okay|confirm|go\s+ahead|do\s+it|log\s*(?:me\s+)?out|sign\s*(?:me\s+)?out|please\s+do)[.!?]*$/i.test(q)) {
       return {
@@ -619,6 +681,94 @@ async function evaluateSingleStep(
       action: 'answer',
       command: { type: 'request_logout_confirm' },
       reply: 'Are you sure you want to log out of TradingView 2.0? Say yes to confirm or no to cancel.',
+    };
+  }
+
+  // 0g-note. Journal note dictation with grammar polish & permission confirmation
+  const noteDictationMatch = trimmed.match(
+    /^(?:write\s+(?:down\s+)?(?:these\s+|this\s+|a\s+)?notes?|take\s+(?:down\s+)?(?:a\s+|these\s+|this\s+)?notes?|add\s+(?:a\s+|this\s+)?note|save\s+(?:a\s+|this\s+)?note|note\s+down|journal\s+note)\s*[:,-]?\s+(.{3,})$/i
+  );
+  if (noteDictationMatch) {
+    const polished = polishNoteGrammar(noteDictationMatch[1]);
+    if (polished) {
+      return {
+        action: 'navigate',
+        path: '/notes',
+        command: { type: 'request_save_note', content: polished },
+        reply: `Here is your note: ${polished} Should I save it to your journal? Say yes to save or no to cancel.`,
+      };
+    }
+  }
+
+  // 0g-profile-tabs. Open exact Profile / Account / Settings subtabs
+  if (/\b(?:open|go\s+to|show|view|update|edit)\s+(?:my\s+)?(?:accounts?|profile\s+(?:details|settings?))\b/i.test(q)) {
+    return {
+      action: 'navigate',
+      path: '/profile',
+      command: { type: 'open_profile_section', section: 'settings', tab: 'profile' },
+      reply: 'Opening your account details inside Profile.',
+    };
+  }
+  if (/\b(?:open|go\s+to|show)\s+(?:my\s+)?notifications?\b/i.test(q)) {
+    return {
+      action: 'navigate',
+      path: '/profile',
+      command: { type: 'open_profile_section', section: 'settings', tab: 'notifications' },
+      reply: 'Opening Notifications settings inside Profile.',
+    };
+  }
+  if (/\b(?:open|go\s+to|show)\s+(?:my\s+)?security\b/i.test(q)) {
+    return {
+      action: 'navigate',
+      path: '/profile',
+      command: { type: 'open_profile_section', section: 'settings', tab: 'security' },
+      reply: 'Opening Security settings inside Profile.',
+    };
+  }
+  if (/\b(?:open|go\s+to|show)\s+(?:my\s+)?appearance\b/i.test(q)) {
+    return {
+      action: 'navigate',
+      path: '/profile',
+      command: { type: 'open_profile_section', section: 'settings', tab: 'appearance' },
+      reply: 'Opening Appearance settings inside Profile.',
+    };
+  }
+  if (/\b(?:open|go\s+to|show)\s+(?:my\s+)?billing\b/i.test(q)) {
+    return {
+      action: 'navigate',
+      path: '/profile',
+      command: { type: 'open_profile_section', section: 'settings', tab: 'billing' },
+      reply: 'Opening Billing settings inside Profile.',
+    };
+  }
+  if (/\b(?:open|go\s+to|show)\s+(?:my\s+)?integrations?\b/i.test(q)) {
+    return {
+      action: 'navigate',
+      path: '/profile',
+      command: { type: 'open_profile_section', section: 'settings', tab: 'integrations' },
+      reply: 'Opening Integrations inside Profile.',
+    };
+  }
+  if (/\b(?:open|go\s+to|show)\s+(?:the\s+)?danger\s+zone\b/i.test(q)) {
+    return {
+      action: 'navigate',
+      path: '/profile',
+      command: { type: 'open_profile_section', section: 'settings', tab: 'danger' },
+      reply: 'Opening Danger Zone inside Profile.',
+    };
+  }
+
+  // 0g-username. Change username directly
+  const usernameChangeMatch = q.match(
+    /\b(?:change|update|set)\s+(?:my\s+)?user\s*name\s+(?:to|as)\s+@?([a-z0-9_.-]{2,32})/i
+  );
+  if (usernameChangeMatch) {
+    const nextUser = usernameChangeMatch[1].replace(/[.,!?]+$/, '');
+    return {
+      action: 'navigate',
+      path: '/profile',
+      command: { type: 'update_profile', username: nextUser },
+      reply: `Updated your username to ${nextUser}.`,
     };
   }
 
@@ -1736,10 +1886,8 @@ function lowerFirst(s: string): string {
   return /^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s;
 }
 
-function thinkTimeFor(steps: number): number {
-  if (steps > 5) return 1200 + steps * 180; // big task: noticeably thinks without feeling sluggish
-  if (steps > 1) return 350 + steps * 120;
-  return 120;
+function thinkTimeFor(_steps: number): number {
+  return 0; // Instant response — zero artificial lag
 }
 
 /**

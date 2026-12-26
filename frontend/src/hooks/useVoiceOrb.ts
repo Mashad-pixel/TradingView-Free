@@ -484,7 +484,7 @@ export function useVoiceOrb(options: {
       setOrbState("thinking");
 
       const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-      const minThinkMs = optionsRef.current.thinkingDelayMs ?? 120;
+      const minThinkMs = optionsRef.current.thinkingDelayMs ?? 0;
       const startedAt = Date.now();
       setTaskProgress(null);
 
@@ -495,7 +495,7 @@ export function useVoiceOrb(options: {
         // Bigger tasks (several steps) get a longer, visible thinking phase before anything runs
         const total = res.stepCount ?? 1;
         if (total > 1) setTaskProgress({ current: 0, total });
-        const wait = Math.max(minThinkMs, res.thinkMs ?? 0) - (Date.now() - startedAt);
+        const wait = minThinkMs - (Date.now() - startedAt);
         if (wait > 0) await sleep(wait);
         if (!mountedRef.current) return;
 
@@ -517,7 +517,7 @@ export function useVoiceOrb(options: {
             if (cmds[i].type === "dismiss_orb") continue;
             if (total > 1) setTaskProgress({ current: Math.min(total, i + 1), total });
             optionsRef.current.onNavigate?.(res.path ?? "", { ...res, command: cmds[i], commands: undefined });
-            if (cmds.length > 1 && i < cmds.length - 1) await sleep(1100);
+            if (cmds.length > 1 && i < cmds.length - 1) await sleep(120);
           }
         }
         setTaskProgress(null);

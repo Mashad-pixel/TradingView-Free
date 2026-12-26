@@ -199,11 +199,11 @@ describe('Multi-step requests and loss analysis', () => {
     );
     expect(big.stepCount).toBe(7);
     expect(big.commands?.length).toBe(7);
-    expect(big.thinkMs).toBeGreaterThan(2000);
+    expect(big.thinkMs).toBe(0);
 
     const small = await evaluateWebsiteVoiceQuery('open my journal, check my stats', makeContext());
     expect(small.stepCount).toBe(2);
-    expect(small.thinkMs).toBeLessThan(big.thinkMs as number);
+    expect(small.thinkMs).toBe(0);
   });
 });
 
@@ -591,5 +591,34 @@ describe('TradingView 2.0 Voice Assistant', () => {
 
     const cancel = await evaluateWebsiteVoiceQuery('no', makeContext({ pendingConfirmation: 'logout' }));
     expect(cancel.command).toEqual({ type: 'cancel_logout' });
+  });
+
+  it('handles username changes, profile/account subtabs, and grammar-polished journal notes with confirmation', async () => {
+    const ctx = makeContext();
+
+    const userRes = await evaluateWebsiteVoiceQuery('change my username to trader_pro', ctx);
+    expect(userRes.command).toEqual({ type: 'update_profile', username: 'trader_pro' });
+
+    const accRes = await evaluateWebsiteVoiceQuery('open accounts', ctx);
+    expect(accRes.command).toEqual({ type: 'open_profile_section', section: 'settings', tab: 'profile' });
+
+    const dangerRes = await evaluateWebsiteVoiceQuery('open danger zone', ctx);
+    expect(dangerRes.command).toEqual({ type: 'open_profile_section', section: 'settings', tab: 'danger' });
+
+    const noteReq = await evaluateWebsiteVoiceQuery(
+      'write down these notes um i think gold is bullish and dont chase breakouts',
+      ctx
+    );
+    expect(noteReq.command).toEqual({
+      type: 'request_save_note',
+      content: "I think gold is bullish and don't chase breakouts.",
+    });
+    expect(noteReq.reply).toContain('Should I save it');
+
+    const saveConfirm = await evaluateWebsiteVoiceQuery('yes', makeContext({ pendingConfirmation: 'save_note' }));
+    expect(saveConfirm.command).toEqual({ type: 'confirm_save_note' });
+
+    const saveCancel = await evaluateWebsiteVoiceQuery('no', makeContext({ pendingConfirmation: 'save_note' }));
+    expect(saveCancel.command).toEqual({ type: 'cancel_save_note' });
   });
 });
