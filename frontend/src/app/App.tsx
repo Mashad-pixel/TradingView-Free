@@ -1188,6 +1188,46 @@ export default function App() {
         setPendingConfirm('logout');
         setInfoMsg('Confirm logout: say "yes" to log out or "no" to cancel.');
         break;
+      case 'set_capital': {
+        void runAction(async () => {
+          const next = await api.createAccount(cmd.amount, 'TradingView 2.0 Account');
+          setState(next);
+          setInfoMsg(`Initial capital updated to $${cmd.amount.toLocaleString('en-US')}.`);
+        });
+        break;
+      }
+      case 'jump_replay_time': {
+        setActiveView('chart');
+        setLiveMode(false);
+        setShowReplayBar(true);
+        const anchorTs =
+          state.candles.length > 0
+            ? state.candles[state.candles.length - 1].time
+            : Math.floor(Date.now() / 1000);
+        const dt = new Date(anchorTs * 1000);
+        if (cmd.deltaYears) dt.setUTCFullYear(dt.getUTCFullYear() + cmd.deltaYears);
+        if (cmd.deltaMonths) dt.setUTCMonth(dt.getUTCMonth() + cmd.deltaMonths);
+        if (cmd.deltaWeeks) dt.setUTCDate(dt.getUTCDate() + cmd.deltaWeeks * 7);
+        if (cmd.deltaDays) dt.setUTCDate(dt.getUTCDate() + cmd.deltaDays);
+        const targetTs = Math.floor(dt.getTime() / 1000);
+        const dateLabel = dt.toLocaleDateString('en-US', {
+          year: 'numeric',
+          month: 'short',
+          day: 'numeric',
+          timeZone: 'UTC',
+        });
+        void runAction(async () => {
+          const next = await api.startReplay({
+            symbol,
+            mode: 'DATE_TIME',
+            start_ts: targetTs,
+            timeframe,
+          });
+          setState(next);
+          setInfoMsg(`Jumped ${cmd.label} to ${dateLabel} on ${symbol}.`);
+        });
+        break;
+      }
       case 'confirm_logout':
         setPendingConfirm(null);
         void api

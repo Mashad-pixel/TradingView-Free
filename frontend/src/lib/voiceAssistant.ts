@@ -86,6 +86,15 @@ export type VoiceWebsiteCommand =
   | { type: 'request_save_note'; content: string }
   | { type: 'confirm_save_note' }
   | { type: 'cancel_save_note' }
+  | { type: 'set_capital'; amount: number }
+  | {
+      type: 'jump_replay_time';
+      deltaMonths?: number;
+      deltaWeeks?: number;
+      deltaDays?: number;
+      deltaYears?: number;
+      label: string;
+    }
   | { type: 'request_logout_confirm' }
   | { type: 'confirm_logout' }
   | { type: 'cancel_logout' }
@@ -675,13 +684,72 @@ async function evaluateSingleStep(
     };
   }
 
-  // 0f. Logout / Sign Out (ALWAYS asks permission first!)
-  if (/\b(?:log\s*out|sign\s*out|logout|signout)\b/i.test(q)) {
+  // 0f. Logout / Sign Out — execute immediately on user voice command
+  if (/\b(?:log\s*(?:me\s+)?out|sign\s*(?:me\s+)?out|logout|signout)\b/i.test(q)) {
     return {
-      action: 'answer',
-      command: { type: 'request_logout_confirm' },
-      reply: 'Are you sure you want to log out of TradingView 2.0? Say yes to confirm or no to cancel.',
+      action: 'navigate',
+      path: '/logout',
+      command: { type: 'confirm_logout' },
+      reply: 'Logging you out of TradingView 2.0 now.',
     };
+  }
+
+  // 0f-capital. Change initial/starting capital or reset paper account balance
+  // Examples: "change the initial capital from $100,000 to $10,000", "set capital to 10k", "change starting balance to 25000"
+  const capitalPhrase = /\b(?:initial|starting|account|paper)?\s*(?:capital|balance|equity|funds|money|account)\b/i.test(q);
+  if (capitalPhrase && /\b(?:change|set|update|reset|make)\b/i.test(q) && /\d/.test(q)) {
+    const toMatch = q.match(/\bto\s*\$?\s*(\d[\d,]*(?:\.\d+)?)\s*(k|m|thousand|million)?\b/i);
+    const anyNumMatch = !toMatch
+      ? [...q.matchAll(/\$?\s*(\d[\d,]*(?:\.\d+)?)\s*(k|m|thousand|million)?\b/gi)].pop()
+      : null;
+    const pick = toMatch ?? anyNumMatch;
+    if (pick) {
+      let amount = Number(pick[1].replace(/,/g, ''));
+      const suffix = (pick[2] || '').toLowerCase();
+      if (suffix === 'k' || suffix === 'thousand') amount *= 1000;
+      else if (suffix === 'm' || suffix === 'million') amount *= 1_000_000;
+      if (Number.isFinite(amount) && amount > 0) {
+        const clamped = Math.max(1000, Math.round(amount));
+        return {
+          action: 'answer',
+          command: { type: 'set_capital', amount: clamped },
+          reply: `Updating your initial capital to ${fmtUsd(clamped)} and resetting your paper account.`,
+        };
+      }
+    }
+  }
+
+  // 0f-timetravel. Jump Bar Replay backward or forward in time by exact calendar date
+  // Examples: "go back one month", "go back 2 weeks", "go back 3 days", "go back a year", "go forward one month"
+  const timeJumpMatch = q.match(
+    /\b(?:go|jump|move|step|travel|rewind|scroll)\s+(back|backward|forward|ahead)(?:\s+in\s+time)?(?:\s+by)?\s+(a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s*(day|week|month|year)s?\b/i
+  );
+  if (timeJumpMatch) {
+    const dir = /^forw|ahead/i.test(timeJumpMatch[1]) ? 1 : -1;
+    const wordNums: Record<string, number> = {
+      a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5,
+      six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+    };
+    const rawCount = timeJumpMatch[2].toLowerCase();
+    const count = wordNums[rawCount] ?? parseInt(rawCount, 10);
+    const unit = timeJumpMatch[3].toLowerCase();
+    if (Number.isFinite(count) && count >= 1) {
+      const signed = dir * count;
+      const label = `${dir < 0 ? 'back' : 'forward'} ${count} ${unit}${count === 1 ? '' : 's'}`;
+      return {
+        action: 'navigate',
+        path: '/chart',
+        command: {
+          type: 'jump_replay_time',
+          ...(unit === 'month' ? { deltaMonths: signed } : {}),
+          ...(unit === 'week' ? { deltaWeeks: signed } : {}),
+          ...(unit === 'day' ? { deltaDays: signed } : {}),
+          ...(unit === 'year' ? { deltaYears: signed } : {}),
+          label,
+        },
+        reply: `Going ${label} on the ${ctx.symbol} chart.`,
+      };
+    }
   }
 
   // 0g-note. Journal note dictation with grammar polish & permission confirmation
@@ -772,13 +840,13 @@ async function evaluateSingleStep(
     };
   }
 
-  // 0g. Update profile details / change name (handles "to Helium from Alex", "from Alex to Helium", "to Helium")
+  // 0g. Update profile details / change name (handles ALL natural phrasings)
   const fromToNameMatch = q.match(
-    /\b(?:change|update|set)\s+(?:my\s+)?(?:profile\s+)?name\s+from\s+[a-z' -]{1,30}\s+to\s+([a-z][a-z' -]{0,40})/i
+    /\b(?:change|update|set|edit|make)\s+(?:the\s+|my\s+)?(?:profile\s+|display\s+|account\s+)?name\s+from\s+[a-z' -]{1,30}\s+to\s+([a-z][a-z' -]{0,40})/i
   );
   const toNameMatch = !fromToNameMatch
     ? q.match(
-        /\b(?:(?:change|update|set)\s+(?:my\s+)?(?:profile\s+)?name\s+(?:to|as)|rename\s+me\s+to|call\s+me)\s+([a-z][a-z' -]{0,40})/i
+        /\b(?:(?:change|update|set|edit|make)\s+(?:the\s+|my\s+)?(?:profile\s+|display\s+|account\s+)?name(?:\s+(?:to|as|be|should\s+be))?|my\s+name\s+(?:is|should\s+be)|rename\s+(?:me|my\s+profile|my\s+account)\s+to|call\s+me)\s+([a-z][a-z' -]{0,40})/i
       )
     : null;
   const rawNameCapture = (fromToNameMatch?.[1] ?? toNameMatch?.[1] ?? '')
@@ -786,7 +854,7 @@ async function evaluateSingleStep(
     .replace(/\s+(?:please|now|thanks|thank\s+you)$/i, '')
     .replace(/[.!?]+$/, '')
     .trim();
-  if (rawNameCapture) {
+  if (rawNameCapture && !/^(?:is|to|as|the|my|me|a|an|it|this|that)$/i.test(rawNameCapture)) {
     const parts = rawNameCapture.split(/\s+/).filter(Boolean);
     const firstName = parts[0] ? parts[0][0].toUpperCase() + parts[0].slice(1) : undefined;
     const lastName =
@@ -800,7 +868,7 @@ async function evaluateSingleStep(
       action: 'navigate',
       path: '/profile',
       command: { type: 'update_profile', firstName, lastName },
-      reply: `Updated your name to ${[firstName, lastName].filter(Boolean).join(' ')}.`,
+      reply: `Done! I changed your name to ${[firstName, lastName].filter(Boolean).join(' ')}.`,
     };
   }
 
@@ -1887,7 +1955,7 @@ export function splitIntoSteps(text: string): string[] {
 
   const marked = cleaned
     .replace(/\b(?:and\s+then|after\s+that|after\s+this|afterwards|after\s+which|and\s+after\s+that|next|then)\b/gi, '|')
-    .replace(/[;,]+/g, '|')
+    .replace(/;+|,(?!\d{3}\b)/g, '|')
     .replace(new RegExp(`\\s+and\\s+(?=(?:${ACTION_VERBS})\\b)`, 'gi'), '|');
 
   return marked

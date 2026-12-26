@@ -172,7 +172,7 @@ export const ProfileView: React.FC<Props> = ({
     toastTimerRef.current = window.setTimeout(() => setToast(null), 2400);
   };
 
-  const displayName = user?.username || `${firstName} ${lastName}`.trim() || 'Trader';
+  const displayName = `${firstName} ${lastName}`.trim() || user?.username || 'Trader';
   const initial = displayName.slice(0, 1).toUpperCase();
   const initials = `${(firstName.trim()[0] || 'A')}${(lastName.trim()[0] || 'M')}`.toUpperCase();
   const acc = analytics?.account;

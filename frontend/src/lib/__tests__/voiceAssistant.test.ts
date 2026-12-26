@@ -580,12 +580,11 @@ describe('TradingView 2.0 Voice Assistant', () => {
     const openOil = await evaluateWebsiteVoiceQuery('open US oil', ctx);
     expect(openOil.command).toEqual({ type: 'switch_instrument', symbol: 'USOIL' });
 
-    // Logout must ask permission first
-    const logoutAsk = await evaluateWebsiteVoiceQuery('log out', ctx);
-    expect(logoutAsk.command).toEqual({ type: 'request_logout_confirm' });
-    expect(logoutAsk.reply).toContain('Are you sure');
+    // Logout executes directly on user voice command
+    const logoutNow = await evaluateWebsiteVoiceQuery('log out', ctx);
+    expect(logoutNow.command).toEqual({ type: 'confirm_logout' });
 
-    // Confirming executes logout; cancelling keeps user signed in
+    // Confirm/cancel still works when confirmation is pending
     const confirm = await evaluateWebsiteVoiceQuery('yes', makeContext({ pendingConfirmation: 'logout' }));
     expect(confirm.command).toEqual({ type: 'confirm_logout' });
 
@@ -636,5 +635,22 @@ describe('TradingView 2.0 Voice Assistant', () => {
       { type: 'navigate_halo_subview', subView: 'search' },
       { type: 'search_market', query: 'XAUUSD' },
     ]);
+
+    const cap = await evaluateWebsiteVoiceQuery('change the initial capital from $100,000 to $10,000', ctx);
+    expect(cap.command).toEqual({ type: 'set_capital', amount: 10000 });
+
+    const capK = await evaluateWebsiteVoiceQuery('set starting capital to 25k', ctx);
+    expect(capK.command).toEqual({ type: 'set_capital', amount: 25000 });
+
+    const backMonth = await evaluateWebsiteVoiceQuery('go back one month', ctx);
+    expect(backMonth.command).toEqual({ type: 'jump_replay_time', deltaMonths: -1, label: 'back 1 month' });
+
+    const chartBackMonth = await evaluateWebsiteVoiceQuery('open charts and go back one month in time', ctx);
+    expect(chartBackMonth.commands).toEqual([
+      { type: 'jump_replay_time', deltaMonths: -1, label: 'back 1 month' },
+    ]);
+
+    const backWeeks = await evaluateWebsiteVoiceQuery('go back 2 weeks', ctx);
+    expect(backWeeks.command).toEqual({ type: 'jump_replay_time', deltaWeeks: -2, label: 'back 2 weeks' });
   });
 });
