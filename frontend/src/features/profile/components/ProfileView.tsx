@@ -99,6 +99,13 @@ export const ProfileView: React.FC<Props> = ({
   const [email, setEmail] = useState(saved.email || 'trader@tradingview2.app');
   const [username, setUsername] = useState(saved.username || 'trader');
   const [timezone, setTimezone] = useState('New York (UTC-05:00)');
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    try {
+      return window.localStorage.getItem('tradingview2_theme') === 'light' ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
   const [bio, setBio] = useState(
     saved.bio ||
       'Trading forex, indices, and metals on TradingView 2.0 with voice-assisted execution and bar replay.'
@@ -713,13 +720,45 @@ export const ProfileView: React.FC<Props> = ({
               )}
 
               {settingsTab === 'appearance' && (
-                <div className="bg-[#111113] border border-[#232327] rounded-[20px] p-6 space-y-3">
-                  <h3 className="text-[16px] font-semibold text-white">Appearance</h3>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[13px] text-zinc-300">Theme</span>
-                    <span className="px-3 py-1 rounded-full bg-[#1d1d21] border border-[#2d2d32] text-[12px] text-zinc-200">
-                      Obsidian Dark
-                    </span>
+                <div className="bg-[#111113] border border-[#232327] rounded-[20px] p-6 space-y-4">
+                  <div>
+                    <h3 className="text-[16px] font-semibold text-white">Appearance</h3>
+                    <p className="text-[12.5px] text-zinc-400 mt-0.5">
+                      Choose between Obsidian Dark mode and Clean Light mode.
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="text-[13px] text-zinc-300 font-medium">Theme</span>
+                    <div className="inline-flex items-center p-1 rounded-full bg-[#161619] border border-[#2b2b30]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTheme('dark');
+                          document.documentElement.dataset.theme = 'dark';
+                          try { window.localStorage.setItem('tradingview2_theme', 'dark'); } catch {}
+                          showToast('Dark mode enabled');
+                        }}
+                        className={`px-3.5 py-1 rounded-full text-[12px] font-medium transition ${
+                          theme === 'dark' ? 'bg-white text-zinc-950' : 'text-zinc-400 hover:text-white'
+                        }`}
+                      >
+                        Dark
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTheme('light');
+                          document.documentElement.dataset.theme = 'light';
+                          try { window.localStorage.setItem('tradingview2_theme', 'light'); } catch {}
+                          showToast('Light mode enabled');
+                        }}
+                        className={`px-3.5 py-1 rounded-full text-[12px] font-medium transition ${
+                          theme === 'light' ? 'bg-white text-zinc-950' : 'text-zinc-400 hover:text-white'
+                        }`}
+                      >
+                        Light
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}

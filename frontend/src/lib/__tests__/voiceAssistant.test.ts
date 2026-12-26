@@ -621,4 +621,20 @@ describe('TradingView 2.0 Voice Assistant', () => {
     const saveCancel = await evaluateWebsiteVoiceQuery('no', makeContext({ pendingConfirmation: 'save_note' }));
     expect(saveCancel.command).toEqual({ type: 'cancel_save_note' });
   });
+
+  it('handles "to Helium from Alex", "from Alex to Helium", and "open search and search for XAUUSD charts"', async () => {
+    const ctx = makeContext();
+
+    const toFrom = await evaluateWebsiteVoiceQuery('Orb, change my name to Helium from Alex', ctx);
+    expect(toFrom.command).toEqual({ type: 'update_profile', firstName: 'Helium', lastName: '' });
+
+    const fromTo = await evaluateWebsiteVoiceQuery('change my name from Alex to Helium', ctx);
+    expect(fromTo.command).toEqual({ type: 'update_profile', firstName: 'Helium', lastName: '' });
+
+    const searchCombo = await evaluateWebsiteVoiceQuery('open search and search for XAUUSD charts', ctx);
+    expect(searchCombo.commands).toEqual([
+      { type: 'navigate_halo_subview', subView: 'search' },
+      { type: 'search_market', query: 'XAUUSD' },
+    ]);
+  });
 });

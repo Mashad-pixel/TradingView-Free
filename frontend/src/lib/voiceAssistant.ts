@@ -772,13 +772,22 @@ async function evaluateSingleStep(
     };
   }
 
-  // 0g. Update profile details / change name
-  const nameChangeMatch = q.match(
-    /\b(?:change|update|set)\s+(?:my\s+)?(?:profile\s+)?name\s+(?:to|as)\s+([a-z][a-z' -]{1,40})/i
+  // 0g. Update profile details / change name (handles "to Helium from Alex", "from Alex to Helium", "to Helium")
+  const fromToNameMatch = q.match(
+    /\b(?:change|update|set)\s+(?:my\s+)?(?:profile\s+)?name\s+from\s+[a-z' -]{1,30}\s+to\s+([a-z][a-z' -]{0,40})/i
   );
-  if (nameChangeMatch) {
-    const rawName = nameChangeMatch[1].replace(/[.!?]+$/, '').trim();
-    const parts = rawName.split(/\s+/);
+  const toNameMatch = !fromToNameMatch
+    ? q.match(
+        /\b(?:(?:change|update|set)\s+(?:my\s+)?(?:profile\s+)?name\s+(?:to|as)|rename\s+me\s+to|call\s+me)\s+([a-z][a-z' -]{0,40})/i
+      )
+    : null;
+  const rawNameCapture = (fromToNameMatch?.[1] ?? toNameMatch?.[1] ?? '')
+    .replace(/\s+from\s+[a-z' -]+$/i, '')
+    .replace(/\s+(?:please|now|thanks|thank\s+you)$/i, '')
+    .replace(/[.!?]+$/, '')
+    .trim();
+  if (rawNameCapture) {
+    const parts = rawNameCapture.split(/\s+/).filter(Boolean);
     const firstName = parts[0] ? parts[0][0].toUpperCase() + parts[0].slice(1) : undefined;
     const lastName =
       parts.length > 1
@@ -786,7 +795,7 @@ async function evaluateSingleStep(
             .slice(1)
             .map((p) => p[0].toUpperCase() + p.slice(1))
             .join(' ')
-        : undefined;
+        : '';
     return {
       action: 'navigate',
       path: '/profile',
@@ -821,18 +830,23 @@ async function evaluateSingleStep(
     };
   }
 
-  // 0h. Search for a market ("search for XAUUSD", "search gold", "find USOIL")
+  // 0h. Search for a market ("search for XAUUSD charts", "search gold", "find USOIL")
   const searchMatch = trimmed.match(
-    /^(?:search(?:\s+for)?|look\s+up|find)\s+([a-z0-9/ ]{2,24})$/i
+    /^(?:search(?:\s+for)?|look\s+up|find)\s+([a-z0-9/ ]{2,36})$/i
   );
   if (searchMatch && !/\b(news|trades?|stats?|orders?|positions?|journal|loss|lost)\b/i.test(searchMatch[1])) {
-    const query = searchMatch[1].replace(/[.!?]+$/, '').trim();
-    return {
-      action: 'navigate',
-      path: '/search',
-      command: { type: 'search_market', query },
-      reply: `Searching for ${query}.`,
-    };
+    const query = searchMatch[1]
+      .replace(/\s+(?:charts?|prices?|markets?|pairs?|symbols?|please|now)$/i, '')
+      .replace(/[.!?]+$/, '')
+      .trim();
+    if (query) {
+      return {
+        action: 'navigate',
+        path: '/search',
+        command: { type: 'search_market', query },
+        reply: `Searching for ${query}.`,
+      };
+    }
   }
 
   // 0i. Go back / "go"
@@ -1862,7 +1876,7 @@ export function buildLossAnalysisReply(ctx: WebsiteVoiceContext): string {
 // ---------------------------------------------------------------------------
 
 const ACTION_VERBS =
-  'open|go|show|view|check|switch|change|add|apply|tell|find|close|hide|what|whats|is|are|how|where|why|take|display|look|play|pause|step|start|exit|clear|set|place|buy|sell|compare|list|read|give|run|do|have|did';
+  'open|go|show|view|check|switch|change|add|apply|tell|find|close|hide|what|whats|is|are|how|where|why|take|display|look|play|pause|step|start|exit|clear|set|place|buy|sell|compare|list|read|give|run|do|have|did|search|scroll|zoom|update|save|write|rename|log|sign';
 
 const FILLER_STEP_REGEX = /^(?:please|thanks?|thank you|ok|okay|now|for me|alright|yes|sure|bro)?[\s.!?]*$/i;
 

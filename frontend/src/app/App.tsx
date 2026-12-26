@@ -13,6 +13,7 @@ import { ExploreView } from '../features/explore/components/ExploreView';
 import { NewsView } from '../features/news/components/NewsView';
 import { JournalView } from '../features/journal/components/JournalView';
 import { ProfileView, type ProfileNavRequest, type ProfileUpdateRequest } from '../features/profile/components/ProfileView';
+import { LoadingSplash } from '../components/common/LoadingSplash';
 import { HaloSuiteView, type HaloSubView } from '../features/halo/HaloSuiteView';
 import { BacktestView } from '../features/backtest/components/BacktestView';
 import { BottomWorkspaceDock, DockTab } from '../components/panels/BottomWorkspaceDock';
@@ -92,6 +93,23 @@ export default function App() {
   const [pendingConfirm, setPendingConfirm] = useState<'logout' | 'save_note' | null>(null);
   const [pendingNoteText, setPendingNoteText] = useState<string | null>(null);
   const [uiZoom, setUiZoom] = useState<number>(1);
+  const [showSplash, setShowSplash] = useState<boolean>(true);
+
+  useEffect(() => {
+    try {
+      const savedTheme = window.localStorage.getItem('tradingview2_theme');
+      document.documentElement.dataset.theme = savedTheme === 'light' ? 'light' : 'dark';
+    } catch {
+      document.documentElement.dataset.theme = 'dark';
+    }
+  }, []);
+
+  // Show TradingView 2.0 demo loading screen for exactly 0.25s on open and view switches
+  useEffect(() => {
+    setShowSplash(true);
+    const id = window.setTimeout(() => setShowSplash(false), 250);
+    return () => window.clearTimeout(id);
+  }, [activeView]);
   const [instruments, setInstruments] = useState<InstrumentSpec[]>([]);
   const [symbol, setSymbol] = useState('XAU/USD');
   const [timeframe, setTimeframe] = useState<Timeframe>('15m');
@@ -2088,6 +2106,7 @@ export default function App() {
         onExecuteResult={handleVoiceAction}
       />
 
+      <LoadingSplash visible={showSplash} />
       <SettingsModal
         open={settingsOpen}
         currentInitialCapital={acc?.initial_capital ?? 100000}

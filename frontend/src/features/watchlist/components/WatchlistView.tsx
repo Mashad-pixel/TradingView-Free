@@ -28,7 +28,7 @@ interface CustomList {
   symbols: string[];
 }
 
-const STORAGE_KEY = 'replaydesk_watchlists_v1';
+const STORAGE_KEY = 'TradingView 2.0_watchlists_v1';
 
 function loadLists(allSymbols: string[]): CustomList[] {
   try {
@@ -169,10 +169,10 @@ export const WatchlistView: React.FC<Props> = ({
   };
 
   return (
-    <div className="flex-1 overflow-y-auto bg-[#080c14] text-[#e2e8f0] p-4 sm:p-6">
+    <div className="flex-1 overflow-y-auto bg-[#070708] text-[#e2e8f0] p-4 sm:p-6">
       <div className="max-w-6xl mx-auto space-y-5">
         {/* Top Terminal Header */}
-        <div className="relative overflow-hidden rounded-2xl border border-[#1c2638] bg-gradient-to-br from-[#0f1726] via-[#0c121e] to-[#0a0f18] p-5 shadow-xl">
+        <div className="relative overflow-hidden rounded-2xl border border-[#232327] bg-gradient-to-br from-[#0f1726] via-[#0c121e] to-[#0a0f18] p-5 shadow-xl">
           <div className="pointer-events-none absolute -top-20 -right-20 w-72 h-72 rounded-full bg-cyan-500/10 blur-3xl" />
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
             <div className="flex items-center gap-3.5">
@@ -318,7 +318,7 @@ export const WatchlistView: React.FC<Props> = ({
         </div>
 
         {/* Live Moving Institutional Watchlist Table */}
-        <div className="rounded-2xl border border-[#1c2638] bg-[#0d131f]/95 shadow-2xl overflow-hidden">
+        <div className="rounded-2xl border border-[#232327] bg-[#0d131f]/95 shadow-2xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse whitespace-nowrap">
               <thead>
@@ -383,7 +383,7 @@ export const WatchlistView: React.FC<Props> = ({
                               <span className="font-bold text-sm text-white tracking-tight">
                                 {inst.symbol}
                               </span>
-                              <span className="text-[9.5px] uppercase px-1.5 py-0.5 rounded-md bg-[#182235] border border-[#25334d] text-[#8b9bb4] font-semibold">
+                              <span className="text-[9.5px] uppercase px-1.5 py-0.5 rounded-md bg-[#232327] border border-[#25334d] text-[#8b9bb4] font-semibold">
                                 {inst.asset_category}
                               </span>
                               {isSelected && (
@@ -529,7 +529,7 @@ export const WatchlistView: React.FC<Props> = ({
         </div>
 
         {/* Bottom Historical Importer Banner */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[#1c2638] bg-[#0e1522] px-5 py-3.5 text-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[#232327] bg-[#0e1522] px-5 py-3.5 text-xs">
           <div className="flex items-center gap-2.5 text-[#94a3b8]">
             <Activity size={15} className="text-cyan-400 shrink-0" />
             <span>

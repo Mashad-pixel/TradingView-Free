@@ -67,7 +67,7 @@ export const JournalView: React.FC<Props> = ({
   const renderEquityCurve = () => {
     if (curve.length < 2) {
       return (
-        <div className="h-[116px] flex items-center justify-center rounded-xl border border-dashed border-[#1e2a40] bg-[#090d16] text-xs text-[#7c8da6]">
+        <div className="h-[116px] flex items-center justify-center rounded-xl border border-dashed border-[#1e2a40] bg-[#161619] text-xs text-[#7c8da6]">
           Complete at least 1 closed trade to plot your realized equity curve.
         </div>
       );
@@ -89,7 +89,7 @@ export const JournalView: React.FC<Props> = ({
     const stroke = up ? '#10b981' : '#f43f5e';
 
     return (
-      <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-[116px] rounded-xl bg-[#090d16] border border-[#192336]">
+      <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-[116px] rounded-xl bg-[#161619] border border-[#192336]">
         <defs>
           <linearGradient id="journalEqGrad" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor={stroke} stopOpacity="0.32" />
@@ -103,10 +103,10 @@ export const JournalView: React.FC<Props> = ({
   };
 
   return (
-    <div className="flex-1 overflow-y-auto bg-[#080c14] text-[#e2e8f0] p-4 sm:p-6">
+    <div className="flex-1 overflow-y-auto bg-[#070708] text-[#e2e8f0] p-4 sm:p-6">
       <div className="max-w-6xl mx-auto space-y-5">
         {/* Header */}
-        <div className="flex items-center justify-between flex-wrap gap-3 rounded-2xl border border-[#1c2638] bg-gradient-to-r from-[#0e1626] via-[#0c1320] to-[#0f172a] p-5 shadow-xl">
+        <div className="flex items-center justify-between flex-wrap gap-3 rounded-2xl border border-[#232327] bg-gradient-to-r from-[#0e1626] via-[#0c1320] to-[#0f172a] p-5 shadow-xl">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-cyan-500/15 border border-cyan-400/30 flex items-center justify-center text-cyan-300">
               <BookOpen size={19} />
@@ -167,7 +167,7 @@ export const JournalView: React.FC<Props> = ({
               tone: 'text-amber-300',
             },
           ].map((k) => (
-            <div key={k.label} className="rounded-2xl border border-[#1c2638] bg-[#0e1421] p-3.5 shadow">
+            <div key={k.label} className="rounded-2xl border border-[#232327] bg-[#111113] p-3.5 shadow">
               <div className="text-[10.5px] uppercase tracking-wider text-[#7c8da6] font-semibold">{k.label}</div>
               <div className={`font-mono font-bold text-base mt-1 tabular-nums ${k.tone}`}>{k.val}</div>
               <div className="text-[10.5px] font-mono text-[#64748b] mt-0.5 truncate">{k.sub}</div>
@@ -225,7 +225,7 @@ export const JournalView: React.FC<Props> = ({
         )}
 
         {/* Equity Curve Card */}
-        <div className="rounded-2xl border border-[#1c2638] bg-[#0e1421] p-4 shadow-lg space-y-2.5">
+        <div className="rounded-2xl border border-[#232327] bg-[#111113] p-4 shadow-lg space-y-2.5">
           <div className="flex items-center justify-between">
             <h2 className="text-xs uppercase tracking-wider font-bold text-[#8b9bb4] flex items-center gap-1.5">
               <Award size={14} className="text-cyan-400" />
@@ -237,11 +237,11 @@ export const JournalView: React.FC<Props> = ({
         </div>
 
         {/* Executed Trade History Table */}
-        <div className="rounded-2xl border border-[#1c2638] bg-[#0e1421] p-4 shadow-lg space-y-3.5">
+        <div className="rounded-2xl border border-[#232327] bg-[#111113] p-4 shadow-lg space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-white">Executed Trade History ({filtered.length})</h2>
             <div className="flex items-center gap-2">
-              <div className="inline-flex rounded-xl bg-[#090d16] border border-[#1b2436] p-0.5 text-[11px]">
+              <div className="inline-flex rounded-xl bg-[#161619] border border-[#1b2436] p-0.5 text-[11px]">
                 {(['ALL', 'LONG', 'SHORT'] as const).map((d) => (
                   <button
                     key={d}
@@ -254,7 +254,7 @@ export const JournalView: React.FC<Props> = ({
                   </button>
                 ))}
               </div>
-              <div className="inline-flex rounded-xl bg-[#090d16] border border-[#1b2436] p-0.5 text-[11px]">
+              <div className="inline-flex rounded-xl bg-[#161619] border border-[#1b2436] p-0.5 text-[11px]">
                 {(['ALL', 'WIN', 'LOSS'] as const).map((o) => (
                   <button
                     key={o}
@@ -338,7 +338,7 @@ export const JournalView: React.FC<Props> = ({
 
         {/* Strategy Notes & Replay Timestamp Bookmarks */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="rounded-2xl border border-[#1c2638] bg-[#0e1421] p-4 shadow-lg space-y-3">
+          <div className="rounded-2xl border border-[#232327] bg-[#111113] p-4 shadow-lg space-y-3">
             <h2 className="text-sm font-bold text-white flex items-center gap-2">
               <FileText size={15} className="text-cyan-400" />
               <span>Add Strategy Note ({activeSymbol})</span>
@@ -347,20 +347,20 @@ export const JournalView: React.FC<Props> = ({
               placeholder="Setup / Strategy Name (e.g., London Breakout, VWAP Reclaim)"
               value={strategy}
               onChange={(e) => setStrategy(e.target.value)}
-              className="w-full bg-[#080c14] border border-[#222e45] rounded-xl px-3 py-2 text-xs text-white placeholder-[#64748b] outline-none focus:border-cyan-400/70"
+              className="w-full bg-[#070708] border border-[#222e45] rounded-xl px-3 py-2 text-xs text-white placeholder-[#64748b] outline-none focus:border-cyan-400/70"
             />
             <textarea
               rows={3}
               placeholder="Market structure & price action observations…"
               value={obs}
               onChange={(e) => setObs(e.target.value)}
-              className="w-full bg-[#080c14] border border-[#222e45] rounded-xl px-3 py-2 text-xs text-white placeholder-[#64748b] outline-none focus:border-cyan-400/70"
+              className="w-full bg-[#070708] border border-[#222e45] rounded-xl px-3 py-2 text-xs text-white placeholder-[#64748b] outline-none focus:border-cyan-400/70"
             />
             <input
               placeholder="Key takeaway / execution lesson"
               value={lessons}
               onChange={(e) => setLessons(e.target.value)}
-              className="w-full bg-[#080c14] border border-[#222e45] rounded-xl px-3 py-2 text-xs text-white placeholder-[#64748b] outline-none focus:border-cyan-400/70"
+              className="w-full bg-[#070708] border border-[#222e45] rounded-xl px-3 py-2 text-xs text-white placeholder-[#64748b] outline-none focus:border-cyan-400/70"
             />
             <button
               onClick={async () => {
@@ -384,7 +384,7 @@ export const JournalView: React.FC<Props> = ({
             </button>
           </div>
 
-          <div className="rounded-2xl border border-[#1c2638] bg-[#0e1421] p-4 shadow-lg space-y-3">
+          <div className="rounded-2xl border border-[#232327] bg-[#111113] p-4 shadow-lg space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-white">Saved Playbook Notes ({notes.length})</h2>
               <span className="text-[11px] text-[#7c8da6]">Click Jump to revisit candle</span>
@@ -393,7 +393,7 @@ export const JournalView: React.FC<Props> = ({
               {notes.map((n) => (
                 <div
                   key={n.note_id}
-                  className="rounded-xl bg-[#090d16] border border-[#182235] p-3.5 flex justify-between gap-3 text-xs"
+                  className="rounded-xl bg-[#161619] border border-[#232327] p-3.5 flex justify-between gap-3 text-xs"
                 >
                   <div className="space-y-1">
                     <div className="font-bold text-white">{n.strategy_name || n.instrument}</div>

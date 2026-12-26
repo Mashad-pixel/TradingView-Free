@@ -81,10 +81,10 @@ export const ExploreView: React.FC<Props> = ({
   const retPct = acc?.return_percentage ?? 0;
 
   return (
-    <div className="flex-1 overflow-y-auto bg-[#080c14] text-[#e2e8f0] p-4 sm:p-6">
+    <div className="flex-1 overflow-y-auto bg-[#070708] text-[#e2e8f0] p-4 sm:p-6">
       <div className="max-w-6xl mx-auto space-y-5">
         {/* Hero Banner */}
-        <div className="relative overflow-hidden rounded-2xl border border-[#1c2638] bg-gradient-to-r from-[#0e1627] via-[#0c1220] to-[#10192d] p-5 shadow-xl">
+        <div className="relative overflow-hidden rounded-2xl border border-[#232327] bg-gradient-to-r from-[#0e1627] via-[#111113] to-[#10192d] p-5 shadow-xl">
           <div className="pointer-events-none absolute -top-24 left-1/3 w-80 h-80 rounded-full bg-blue-500/10 blur-3xl" />
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10">
             <div className="flex items-center gap-3">
@@ -110,7 +110,7 @@ export const ExploreView: React.FC<Props> = ({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search Gold, EUR/USD, Crude Oil…"
-                className="w-full pl-9 pr-3 py-2 text-xs bg-[#080c14] border border-[#233047] text-white placeholder-[#64748b] rounded-xl outline-none focus:border-cyan-400/70 transition"
+                className="w-full pl-9 pr-3 py-2 text-xs bg-[#070708] border border-[#233047] text-white placeholder-[#64748b] rounded-xl outline-none focus:border-cyan-400/70 transition"
               />
             </div>
           </div>
@@ -205,14 +205,14 @@ export const ExploreView: React.FC<Props> = ({
               <div
                 key={inst.symbol}
                 onClick={() => onOpenInstrument(inst.symbol, 'live')}
-                className="group rounded-2xl border border-[#1c2638] hover:border-cyan-400/50 bg-[#0e1421]/95 hover:bg-[#121a2b] p-4 shadow-lg cursor-pointer transition-all flex flex-col justify-between gap-3.5"
+                className="group rounded-2xl border border-[#232327] hover:border-cyan-400/50 bg-[#111113]/95 hover:bg-[#121a2b] p-4 shadow-lg cursor-pointer transition-all flex flex-col justify-between gap-3.5"
               >
                 {/* Card Header */}
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-base text-white tracking-tight">{inst.symbol}</span>
-                      <span className="text-[9.5px] uppercase px-1.5 py-0.5 rounded bg-[#182235] border border-[#24324c] text-[#8b9bb4] font-semibold">
+                      <span className="text-[9.5px] uppercase px-1.5 py-0.5 rounded bg-[#232327] border border-[#24324c] text-[#8b9bb4] font-semibold">
                         {inst.asset_category}
                       </span>
                     </div>
@@ -253,7 +253,7 @@ export const ExploreView: React.FC<Props> = ({
                 </div>
 
                 {/* Bid / Ask & Historical Bar Availability */}
-                <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#090e17] border border-[#172033] px-3 py-2 text-[11px] font-mono tabular-nums">
+                <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#161619] border border-[#172033] px-3 py-2 text-[11px] font-mono tabular-nums">
                   <div>
                     <span className="text-[#64748b] block text-[9.5px] uppercase">Bid / Ask</span>
                     <span className="text-[#cbd5e1]">
@@ -299,7 +299,7 @@ export const ExploreView: React.FC<Props> = ({
         </div>
 
         {/* Live Trading News Feed */}
-        <div className="rounded-2xl border border-[#1c2638] bg-[#0e1421] p-4 shadow-lg space-y-3">
+        <div className="rounded-2xl border border-[#232327] bg-[#111113] p-4 shadow-lg space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold text-white flex items-center gap-2">
               <Radio size={15} className="text-cyan-400" />
@@ -318,12 +318,12 @@ export const ExploreView: React.FC<Props> = ({
                   href={item.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="rounded-xl bg-[#090d16] hover:bg-[#11192a] border border-[#182235] hover:border-cyan-400/40 p-3 flex flex-col gap-1.5 transition"
+                  className="rounded-xl bg-[#161619] hover:bg-[#11192a] border border-[#232327] hover:border-cyan-400/40 p-3 flex flex-col gap-1.5 transition"
                 >
                   <div className="flex items-center justify-between gap-2 text-[10px]">
                     <span className="font-bold uppercase tracking-wider text-cyan-300">{item.source}</span>
                     {item.symbol && (
-                      <span className="px-1.5 py-0.5 rounded bg-[#162136] text-[#cbd5e1] font-mono">
+                      <span className="px-1.5 py-0.5 rounded bg-[#1b1b20] text-[#cbd5e1] font-mono">
                         {item.symbol}
                       </span>
                     )}
@@ -346,7 +346,7 @@ export const ExploreView: React.FC<Props> = ({
 
         {/* Bottom Split: Saved Replay Sessions & Recent Closed Trades */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="rounded-2xl border border-[#1c2638] bg-[#0e1421] p-4 shadow-lg space-y-3">
+          <div className="rounded-2xl border border-[#232327] bg-[#111113] p-4 shadow-lg space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-white flex items-center gap-2">
                 <Layers size={15} className="text-cyan-400" />
@@ -359,7 +359,7 @@ export const ExploreView: React.FC<Props> = ({
               {sessions.slice(0, 5).map((s) => (
                 <div
                   key={s.session_id}
-                  className="flex items-center justify-between rounded-xl bg-[#090d16] border border-[#182235] px-3.5 py-2.5 text-xs"
+                  className="flex items-center justify-between rounded-xl bg-[#161619] border border-[#232327] px-3.5 py-2.5 text-xs"
                 >
                   <div>
                     <div className="font-semibold text-white">{s.name}</div>
@@ -383,7 +383,7 @@ export const ExploreView: React.FC<Props> = ({
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[#1c2638] bg-[#0e1421] p-4 shadow-lg space-y-3">
+          <div className="rounded-2xl border border-[#232327] bg-[#111113] p-4 shadow-lg space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-white flex items-center gap-2">
                 <BarChart3 size={15} className="text-emerald-400" />
@@ -396,7 +396,7 @@ export const ExploreView: React.FC<Props> = ({
               {trades.slice(0, 5).map((t) => (
                 <div
                   key={t.trade_id}
-                  className="flex items-center justify-between rounded-xl bg-[#090d16] border border-[#182235] px-3.5 py-2.5 text-xs"
+                  className="flex items-center justify-between rounded-xl bg-[#161619] border border-[#232327] px-3.5 py-2.5 text-xs"
                 >
                   <div className="flex items-center gap-2.5">
                     <span
