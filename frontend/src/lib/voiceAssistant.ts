@@ -1518,8 +1518,8 @@ function parseNewsOrdinalIndex(q: string): { index: number; isLast: boolean; lab
   return null;
 }
 
-  // Live / Today's trading news ("open news", "latest news", "gold news", "read me the fourth news", "read me top five newses")
-  if (/\b(news(?:es)?|headlines?|updates?\s+on\s+(?:the\s+)?market|what'?s\s+happening\s+in\s+(?:the\s+)?market)\b/i.test(q)) {
+  // Live / Today's trading news ("open news", "latest news", "gold news", "read me the fourth news", "read me top five newses", "read me the fifth article")
+  if (/\b(news(?:es)?|headlines?|articles?|stor(?:y|ies)|updates?\s+on\s+(?:the\s+)?market|what'?s\s+happening\s+in\s+(?:the\s+)?market)\b/i.test(q)) {
     const matchedSym = matchInstrument(q);
     const items = ctx.liveNews ?? [];
     const wantToday = /\btoday('?s)?\b/i.test(q);

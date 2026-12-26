@@ -722,4 +722,27 @@ describe('TradingView 2.0 Voice Assistant', () => {
     const letsSee = await evaluateWebsiteVoiceQuery("let's see", ctx);
     expect(letsSee.reply).not.toContain('only answer questions');
   });
+
+  it('executes a 5-step chained command in exact order', async () => {
+    const liveNews = [
+      { id: '1', title: 'Article one', source: 'Reuters', summary: 'S1', url: '', published_at: '', symbol: 'NAS100', category: 'Indices', is_today: true },
+      { id: '2', title: 'Article two', source: 'Bloomberg', summary: 'S2', url: '', published_at: '', symbol: 'XAU/USD', category: 'Metals', is_today: true },
+      { id: '3', title: 'Article three', source: 'FXStreet', summary: 'S3', url: '', published_at: '', symbol: 'EUR/USD', category: 'Forex', is_today: true },
+      { id: '4', title: 'Article four', source: 'Kitco', summary: 'S4', url: '', published_at: '', symbol: 'XAG/USD', category: 'Metals', is_today: true },
+      { id: '5', title: 'Fifth gold breakout article', source: 'CNBC', summary: 'Big move.', url: '', published_at: '', symbol: 'XAU/USD', category: 'Metals', is_today: true },
+    ];
+    const res = await evaluateWebsiteVoiceQuery(
+      'Open profile, change it to light mode, then open news, read me the fifth article, then go to search and search XAUUSD',
+      makeContext({ liveNews })
+    );
+    expect(res.commands).toEqual([
+      { type: 'navigate_view', view: 'profile' },
+      { type: 'set_theme', theme: 'light' },
+      { type: 'navigate_view', view: 'news' },
+      { type: 'navigate_view', view: 'news' },
+      { type: 'navigate_halo_subview', subView: 'search' },
+      { type: 'search_market', query: 'XAUUSD' },
+    ]);
+    expect(res.reply).toContain('Fifth gold breakout article');
+  });
 });

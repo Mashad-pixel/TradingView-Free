@@ -392,11 +392,16 @@ export function useVoiceOrb(options: {
             if (speakIdRef.current !== myId || modeRef.current !== "speaking") return;
             for (let i = ev.resultIndex ?? 0; i < ev.results.length; i++) {
               const phrase = (ev.results[i]?.[0]?.transcript || "").trim().toLowerCase();
-              if (
+              const isStopOnly =
                 /\b(stop|stop\s+talking|stop\s+speaking|be\s+quiet|shut\s+up|quiet|silence|hush|hold\s+on|enough|cancel)\b/.test(
                   phrase
-                )
-              ) {
+                );
+              const isNewCommand =
+                ev.results[i]?.isFinal &&
+                /\b(open|go\s+to|search|change|switch|read|buy|sell|scroll|zoom|take\s+a?\s*screenshot|write\s+down|log\s*out|sign\s*out|click|press|update|set|check|show|close|hide|add|clear|light\s+mode|dark\s+mode)\b/.test(
+                  phrase
+                );
+              if (isStopOnly || isNewCommand) {
                 try {
                   rec.onresult = null;
                   rec.onend = null;
@@ -429,13 +434,18 @@ export function useVoiceOrb(options: {
                 setOutputVol(0.15);
                 modeRef.current = "idle";
                 setOrbState("idle");
-                setTranscript("Stopped");
-                // Immediately go back to listening for next command
-                window.setTimeout(() => {
-                  if (mountedRef.current && modeRef.current === "idle") {
-                    void startCommandListeningRef.current();
-                  }
-                }, 120);
+                if (isNewCommand && !isStopOnly) {
+                  const fullCmd = (ev.results[i]?.[0]?.transcript || "").trim();
+                  setTranscript(fullCmd);
+                  void submitQuery(fullCmd);
+                } else {
+                  setTranscript("Stopped");
+                  window.setTimeout(() => {
+                    if (mountedRef.current && modeRef.current === "idle") {
+                      void startCommandListeningRef.current();
+                    }
+                  }, 120);
+                }
                 return;
               }
             }
@@ -649,11 +659,38 @@ export function useVoiceOrb(options: {
     recognitionRef.current = rec;
     rec.lang = "en-US";
     rec.interimResults = true;
-    rec.continuous = false;
+    rec.continuous = true;
+
+    let silenceTimer = 0;
+    const clearSilenceTimer = () => {
+      if (silenceTimer) {
+        window.clearTimeout(silenceTimer);
+        silenceTimer = 0;
+      }
+    };
+
+    const scheduleSubmitAfterSilence = (delayMs = 2200) => {
+      clearSilenceTimer();
+      silenceTimer = window.setTimeout(() => {
+        silenceTimer = 0;
+        const pending = latestTranscriptRef.current.trim();
+        if (!handledFinalRef.current && pending.length > 0 && mountedRef.current) {
+          handledFinalRef.current = true;
+          try {
+            rec.onresult = null;
+            rec.onend = null;
+            rec.stop();
+          } catch {
+            // ignore
+          }
+          void submitQuery(pending);
+        }
+      }, delayMs);
+    };
 
     rec.onresult = (ev: SpeechRecognitionEventLike) => {
       const results = Array.from(ev.results);
-      const text = results.map((r) => r[0]?.transcript ?? "").join("").trim();
+      const text = results.map((r) => r[0]?.transcript ?? "").join(" ").replace(/\s+/g, " ").trim();
       latestTranscriptRef.current = text;
       setTranscript(text);
       if (networkFailRef.current > 0) {
@@ -662,14 +699,14 @@ export function useVoiceOrb(options: {
         setMicError(null);
       }
 
-      const last = results[results.length - 1];
-      if (last && last.isFinal && !handledFinalRef.current && text.length > 0) {
-        handledFinalRef.current = true;
-        void submitQuery(text);
+      if (text.length > 0 && !handledFinalRef.current) {
+        // Wait 2.2s after the user's last spoken word so pauses like "open ... profile" combine naturally
+        scheduleSubmitAfterSilence(2200);
       }
     };
 
     rec.onerror = (ev: SpeechRecognitionErrorEventLike) => {
+      clearSilenceTimer();
       if (ev?.error === "not-allowed" || ev?.error === "service-not-allowed") {
         writeStoredMicGranted(false);
         setMicPermission("denied");
@@ -698,10 +735,16 @@ export function useVoiceOrb(options: {
     };
 
     rec.onend = () => {
+      clearSilenceTimer();
       const pending = latestTranscriptRef.current.trim();
       if (!handledFinalRef.current && pending.length > 0) {
-        handledFinalRef.current = true;
-        void submitQuery(pending);
+        // Give user the 2.2s pause window even if browser ended the stream early
+        window.setTimeout(() => {
+          if (!handledFinalRef.current && mountedRef.current && latestTranscriptRef.current.trim() === pending) {
+            handledFinalRef.current = true;
+            void submitQuery(pending);
+          }
+        }, 450);
       } else if (orbVisibleRef.current && modeRef.current === "command_listening") {
         // Keep listening continuously while Orb is open until the user says "exit" / "go" / "thank you, you can leave"
         stopAudioMeter();
