@@ -1885,21 +1885,21 @@ function parseNewsOrdinalIndex(q: string): { index: number; isLast: boolean; lab
     };
   }
 
+  if (/^(?:play|resume)[.!?]*$/i.test(q) || /\b(play\s+replay|resume\s+replay|resume\s+playback)\b/i.test(q)) {
+    return {
+      action: 'navigate',
+      path: '/chart',
+      command: { type: 'play_replay' },
+      reply: 'Playing Bar Replay.',
+    };
+  }
+
   if (/\b(pause\s+replay|pause\s+playback|stop\s+replay\s+playback)\b/i.test(q)) {
     return {
       action: 'navigate',
       path: '/chart',
       command: { type: 'pause_replay' },
       reply: 'Paused Bar Replay playback.',
-    };
-  }
-
-  if (/\b(play\s+replay|resume\s+replay|resume\s+playback)\b/i.test(q)) {
-    return {
-      action: 'navigate',
-      path: '/chart',
-      command: { type: 'play_replay' },
-      reply: 'Playing Bar Replay.',
     };
   }
 
@@ -2194,7 +2194,14 @@ export async function evaluateWebsiteVoiceQuery(
 
   const commands: VoiceWebsiteCommand[] = [];
   for (const d of done) {
-    if (d.result.command && d.result.command.type !== 'dismiss_orb') commands.push(d.result.command);
+    const cmd = d.result.command;
+    if (!cmd || cmd.type === 'dismiss_orb') continue;
+    const prev = commands[commands.length - 1];
+    // Deduplicate back-to-back identical view navigations (e.g. "open news, read fifth article")
+    if (prev && prev.type === 'navigate_view' && cmd.type === 'navigate_view' && prev.view === cmd.view) {
+      continue;
+    }
+    commands.push(cmd);
   }
 
   const spoken: string[] = [];

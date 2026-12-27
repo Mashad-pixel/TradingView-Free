@@ -136,6 +136,7 @@ export function useVoiceOrb(options: {
   const pulseRafRef = useRef<number>(0);
   const speakWatchdogRef = useRef<number>(0);
   const wakeRestartTimerRef = useRef<number>(0);
+  const silenceTimerRef = useRef<number>(0);
   const wakeBackoffMsRef = useRef<number>(300);
   const gestureRetryAttachedRef = useRef<boolean>(false);
 
@@ -172,8 +173,16 @@ export function useVoiceOrb(options: {
     setInputVol(0);
   }, []);
 
+  const clearSilenceTimer = useCallback(() => {
+    if (silenceTimerRef.current) {
+      window.clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = 0;
+    }
+  }, []);
+
   const stopActiveRecognition = useCallback(() => {
     clearWakeTimer();
+    clearSilenceTimer();
     const rec = recognitionRef.current;
     recognitionRef.current = null;
     if (rec) {
@@ -191,7 +200,7 @@ export function useVoiceOrb(options: {
       }
     }
     setWakeStandbyActive(false);
-  }, [clearWakeTimer]);
+  }, [clearSilenceTimer, clearWakeTimer]);
 
   const scheduleWakeStandby = useCallback(
     (delayMs = 280) => {
@@ -533,63 +542,12 @@ export function useVoiceOrb(options: {
       } catch (err) {
         if (!mountedRef.current) return;
         setTaskProgress(null);
-        const msg = err instanceof Error ? err.message : "Something went wrong while checking ReplayDesk.";
+        const msg = err instanceof Error ? err.message : "Something went wrong while checking TradingView 2.0.";
         speak(msg, undefined, "listen_command");
       }
     },
     [speak, stopMic, stopSpeaking]
   );
-
-  const startAudioMeter = useCallback(async () => {
-    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) return;
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (!mountedRef.current || modeRef.current !== "command_listening") {
-        stream.getTracks().forEach((t) => t.stop());
-        return;
-      }
-      writeStoredMicGranted(true);
-      setMicPermission("granted");
-      streamRef.current = stream;
-
-      const AudioContextCtor =
-        window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AudioContextCtor) return;
-
-      const ctx = new AudioContextCtor();
-      audioCtxRef.current = ctx;
-      if (ctx.state === "suspended") {
-        await ctx.resume().catch(() => {});
-      }
-      const src = ctx.createMediaStreamSource(stream);
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 256;
-      src.connect(analyser);
-      const data = new Uint8Array(analyser.frequencyBinCount);
-
-      const pump = () => {
-        if (modeRef.current !== "command_listening") return;
-        analyser.getByteTimeDomainData(data);
-        let sum = 0;
-        for (let i = 0; i < data.length; i++) {
-          const v = (data[i] - 128) / 128;
-          sum += v * v;
-        }
-        setInputVol(Math.min(1, Math.sqrt(sum / data.length) * 4.5));
-        rafRef.current = requestAnimationFrame(pump);
-      };
-      rafRef.current = requestAnimationFrame(pump);
-    } catch (err) {
-      const name = (err as { name?: string })?.name || "";
-      if (name === "NotAllowedError" || name === "PermissionDeniedError") {
-        writeStoredMicGranted(false);
-        setMicPermission("denied");
-        setMicError(
-          "Microphone access was denied. Please allow microphone access in your browser settings to talk to ReplayDesk."
-        );
-      }
-    }
-  }, []);
 
   const startCommandListening = useCallback(async () => {
     stopActiveRecognition();
@@ -648,14 +606,6 @@ export function useVoiceOrb(options: {
     rec.interimResults = true;
     rec.continuous = true;
 
-    let silenceTimer = 0;
-    const clearSilenceTimer = () => {
-      if (silenceTimer) {
-        window.clearTimeout(silenceTimer);
-        silenceTimer = 0;
-      }
-    };
-
     const scheduleSubmitAfterSilence = (spokenText: string, hasFinal: boolean) => {
       clearSilenceTimer();
       const endsIncomplete =
@@ -664,8 +614,8 @@ export function useVoiceOrb(options: {
         );
       // Crisp 750ms after a final complete phrase; 1600ms if pausing on a lead-in word
       const delayMs = endsIncomplete ? 1600 : hasFinal ? 750 : 1100;
-      silenceTimer = window.setTimeout(() => {
-        silenceTimer = 0;
+      silenceTimerRef.current = window.setTimeout(() => {
+        silenceTimerRef.current = 0;
         const pending = latestTranscriptRef.current.trim();
         if (!handledFinalRef.current && pending.length > 0 && mountedRef.current) {
           handledFinalRef.current = true;
@@ -754,7 +704,7 @@ export function useVoiceOrb(options: {
     } catch {
       stopMic(true);
     }
-  }, [startAudioMeter, stopActiveRecognition, stopAudioMeter, stopMic, stopSpeaking, submitQuery]);
+  }, [clearSilenceTimer, stopActiveRecognition, stopAudioMeter, stopMic, stopSpeaking, submitQuery]);
 
   startCommandListeningRef.current = startCommandListening;
 
@@ -843,13 +793,15 @@ export function useVoiceOrb(options: {
         if (latestSegment?.isFinal) {
           handleFinalWake(parsed.remainder, combined);
         } else {
-          // Chrome can stall on interim results with room noise; fire wake after a brief settle pause
+          // Give full 1100ms settle window when user is speaking a command right after "Jarvis"
+          // so sentences like "Hey Jarvis, buy gold at 3500..." are never truncated at 420ms.
           clearInterimTimer();
           const capturedRemainder = parsed.remainder;
           const capturedRaw = combined;
+          const settleMs = capturedRemainder.length > 0 ? 1100 : 420;
           wakeInterimTimer = window.setTimeout(() => {
             handleFinalWake(capturedRemainder, capturedRaw);
-          }, 420);
+          }, settleMs);
         }
       }
     };

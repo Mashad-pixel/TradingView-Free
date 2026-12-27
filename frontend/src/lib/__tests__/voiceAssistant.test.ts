@@ -738,7 +738,6 @@ describe('TradingView 2.0 Voice Assistant', () => {
       { type: 'navigate_view', view: 'profile' },
       { type: 'set_theme', theme: 'light' },
       { type: 'navigate_view', view: 'news' },
-      { type: 'navigate_view', view: 'news' },
       { type: 'navigate_halo_subview', subView: 'search' },
       { type: 'search_market', query: 'XAUUSD' },
     ]);

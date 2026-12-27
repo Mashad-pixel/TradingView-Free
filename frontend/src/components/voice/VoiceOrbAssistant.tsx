@@ -83,24 +83,24 @@ export const VoiceOrbAssistant: React.FC<VoiceOrbAssistantProps> = ({ context, o
         <div
           role="dialog"
           aria-label="Enable TradingView 2.0 voice assistant"
-          className="pointer-events-auto w-[300px] rounded-2xl border border-cyan-400/30 bg-[#0b101b]/95 p-4 text-white shadow-[0_20px_60px_rgba(0,0,0,0.7)] backdrop-blur-xl space-y-3"
+          className="pointer-events-auto w-[300px] rounded-2xl border border-[#26262b] bg-[#111113]/95 p-4 text-white shadow-[0_20px_60px_rgba(0,0,0,0.75)] backdrop-blur-xl space-y-3"
         >
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2">
-              <ShieldCheck size={16} className="text-cyan-400" />
-              <span className="text-xs font-bold">Allow microphone access</span>
+              <ShieldCheck size={16} className="text-orange-400" />
+              <span className="text-xs font-semibold">Allow microphone for {WAKE_WORD_DISPLAY}</span>
             </div>
             <button
               type="button"
               onClick={() => setPermPromptMinimized(true)}
-              className="w-5 h-5 rounded-md flex items-center justify-center text-[#8b9bb4] hover:text-white hover:bg-white/10"
+              className="w-5 h-5 rounded-md flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/10"
               aria-label="Dismiss"
             >
               <X size={13} />
             </button>
           </div>
-          <p className="text-[11.5px] leading-relaxed text-[#94a3b8]">
-            Allow the microphone once, then just say <span className="font-semibold text-cyan-300">“{WAKE_WORD_DISPLAY}”</span> anytime and the orb appears and talks back to you.
+          <p className="text-[11.5px] leading-relaxed text-zinc-400">
+            Allow the microphone once, then say <span className="font-semibold text-white">“{WAKE_WORD_DISPLAY}”</span> anytime for hands-free control.
           </p>
           {voice.micError && (
             <div className="rounded-xl border border-[#f23645]/40 bg-[#f23645]/10 px-2.5 py-1.5 text-[11px] text-[#fca5a5]">
@@ -113,7 +113,7 @@ export const VoiceOrbAssistant: React.FC<VoiceOrbAssistantProps> = ({ context, o
               const ok = await voice.requestMicPermission();
               if (ok) setPermPromptMinimized(true);
             }}
-            className="w-full py-2 rounded-xl bg-gradient-to-r from-[#2962ff] to-[#06b6d4] text-white text-[11.5px] font-semibold flex items-center justify-center gap-1.5"
+            className="w-full py-2 rounded-full bg-white hover:bg-zinc-200 text-zinc-950 text-[12px] font-semibold flex items-center justify-center gap-1.5 transition"
           >
             <Mic size={13} />
             <span>Allow Microphone</span>
@@ -124,20 +124,20 @@ export const VoiceOrbAssistant: React.FC<VoiceOrbAssistantProps> = ({ context, o
       {/* The orb itself: SHDR-18, bottom right. Floating speech bubble ABOVE shows user's question. */}
       {orbVisible && (
         <div className="pointer-events-auto flex flex-col items-center gap-1.5" aria-label="TradingView 2.0 voice orb">
-          {/* Floating speech bubble showing what Orb is listening to / heard from the user (never Orb's reply text) */}
+          {/* Floating speech bubble showing what Jarvis is listening to / heard */}
           {(voice.transcript || listening) && (
             <div
               role="status"
               aria-live="polite"
               data-testid="orb-transcript-bubble"
-              className="relative max-w-[280px] rounded-2xl border border-cyan-400/35 bg-[#0b1324]/92 px-3.5 py-2 text-center text-[12px] font-medium leading-snug text-white shadow-[0_12px_36px_rgba(0,0,0,0.65)] backdrop-blur-xl"
+              className="relative max-w-[280px] rounded-2xl border border-[#2b2b30] bg-[#111113]/95 px-3.5 py-2 text-center text-[12px] font-medium leading-snug text-white shadow-[0_12px_36px_rgba(0,0,0,0.7)] backdrop-blur-xl"
             >
               <span>
                 {voice.transcript ? `“${voice.transcript}”` : 'Listening…'}
               </span>
               <span
                 aria-hidden="true"
-                className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 rotate-45 bg-[#0b1324]/92 border-r border-b border-cyan-400/35"
+                className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 rotate-45 bg-[#111113]/95 border-r border-b border-[#2b2b30]"
               />
             </div>
           )}
@@ -178,8 +178,12 @@ export const VoiceOrbAssistant: React.FC<VoiceOrbAssistantProps> = ({ context, o
             <button
               type="button"
               onClick={() => {
-                if (orbState === 'speaking') voice.stopSpeaking();
-                else if (orbState !== 'thinking') void voice.startListening();
+                if (orbState === 'speaking') {
+                  voice.stopSpeaking(false);
+                  void voice.startListening();
+                } else if (orbState !== 'thinking') {
+                  void voice.startListening();
+                }
               }}
               className="relative rounded-full focus:outline-none active:scale-95 transition-transform"
               title={listening ? 'Listening… tap to stop' : orbState === 'speaking' ? 'Tap to stop' : 'Tap to talk'}
