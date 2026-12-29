@@ -17,7 +17,34 @@ except ValueError:
     RETENTION_DAYS = 30
 AUTOSAVE_INTERVAL_SEC = 5
 
-REQUIRE_AUTH = os.environ.get("REQUIRE_AUTH", "false").strip().lower() in ("1", "true", "yes")
+PAPER_TRADING_ONLY = True
+
+
+def is_production() -> bool:
+    env = (os.environ.get("ENV") or os.environ.get("APP_ENV") or "").strip().lower()
+    if env in ("prod", "production"):
+        return True
+    return any(
+        bool(os.environ.get(k))
+        for k in ("RENDER", "RAILWAY_ENVIRONMENT", "FLY_APP_NAME", "VERCEL")
+    )
+
+
+_req_auth_env = os.environ.get("REQUIRE_AUTH")
+if _req_auth_env is None or not _req_auth_env.strip():
+    REQUIRE_AUTH = is_production()
+else:
+    REQUIRE_AUTH = _req_auth_env.strip().lower() in ("1", "true", "yes")
+
+RATE_LIMIT_ENABLED = os.environ.get("RATE_LIMIT_ENABLED", "true").strip().lower() in ("1", "true", "yes")
+try:
+    AUTH_RATE_LIMIT_PER_MIN = max(5, int(os.environ.get("AUTH_RATE_LIMIT_PER_MIN", "20")))
+except ValueError:
+    AUTH_RATE_LIMIT_PER_MIN = 20
+try:
+    API_RATE_LIMIT_PER_MIN = max(30, int(os.environ.get("API_RATE_LIMIT_PER_MIN", "300")))
+except ValueError:
+    API_RATE_LIMIT_PER_MIN = 300
 _raw_origins = os.environ.get(
     "ALLOWED_ORIGINS",
     "http://localhost:5173,http://127.0.0.1:5173,http://localhost:8000,http://127.0.0.1:8000,http://localhost:4173,http://127.0.0.1:4173",

@@ -152,7 +152,7 @@ class LiveMarketFeed:
                 self._low_24h[sym] = min(lo_24, last_px)
                 self._sparklines[sym] = spark
                 self._last_direction[sym] = "up" if last_px >= ref_open else "down"
-                self._last_provider.setdefault(sym, "live_ecn_stream")
+                self._last_provider.setdefault(sym, "historical_close" if (base_df is not None and not base_df.empty) else "offline_fallback")
 
     def fetch_swissquote_bbo(self, symbol: str) -> Optional[dict]:
         spec = get_instrument(symbol)
@@ -181,6 +181,7 @@ class LiveMarketFeed:
             "ask": round(ask, spec.price_precision),
             "timestamp": ts_sec,
             "provider": "swissquote_spot_bbo",
+            "price_status": "LIVE",
             "market_open": True,
         }
 
@@ -243,6 +244,7 @@ class LiveMarketFeed:
                 "ask": round(px + spread / 2.0, spec.price_precision),
                 "timestamp": q_ts,
                 "provider": "yahoo_finance_live",
+                "price_status": "LIVE" if (is_open and abs(int(time.time()) - q_ts) <= 180) else ("DELAYED" if is_open else "OFFLINE"),
                 "market_open": is_open,
                 "prev_close": round(float(prev_close), spec.price_precision) if prev_close else None,
             }
@@ -375,8 +377,9 @@ class LiveMarketFeed:
         inc = float(spec.min_price_increment or 0.0001)
         spread = float(spec.spread_assumption or (inc * 2))
 
-        if not is_fx_market_open_utc():
-            # Markets are genuinely closed on weekends: return real last price with market_open=False, NO fake movement!
+        if not is_fx_market_open_utc() or not self.continuous_stream:
+            # Never fabricate random ticks when markets are closed OR when continuous_stream is disabled:
+            # return the genuine last upstream quote or historical close with an honest price_status.
             half_spread = spread / 2.0
             with self._lock:
                 cur_px = self._current_price.get(sym, FALLBACK_ANCHOR_PRICES.get(sym, 1.0))
@@ -384,8 +387,20 @@ class LiveMarketFeed:
                 hi_24 = self._high_24h.get(sym, cur_px)
                 lo_24 = self._low_24h.get(sym, cur_px)
                 spark_copy = list(self._sparklines.get(sym, [cur_px]))
-                provider = self._last_provider.get(sym, "last_session_close")
+                provider = self._last_provider.get(sym, "historical_close")
                 dir_val = self._last_direction.get(sym, "flat")
+                up_ts = self._upstream_fetched_at.get(sym, 0.0)
+                up_open = self._upstream_market_open.get(sym, False)
+            mkt_open = is_fx_market_open_utc() and up_open
+            has_genuine_upstream = provider in ("swissquote_spot_bbo", "yahoo_finance_live") and up_ts > 0
+            if not is_fx_market_open_utc():
+                price_status = "OFFLINE"
+            elif has_genuine_upstream and (now_mono - up_ts) <= 120.0:
+                price_status = "LIVE"
+            elif has_genuine_upstream:
+                price_status = "DELAYED"
+            else:
+                price_status = "OFFLINE"
             bid = round(max(inc, cur_px - half_spread), spec.price_precision)
             ask = round(cur_px + half_spread, spec.price_precision)
             chg = round(cur_px - ref_open, spec.price_precision)
@@ -404,7 +419,8 @@ class LiveMarketFeed:
                 "direction": dir_val,
                 "timestamp": int(stored_last_ts or int(time.time())),
                 "provider": provider,
-                "market_open": False,
+                "price_status": price_status,
+                "market_open": mkt_open,
             }
 
         with self._lock:
@@ -474,7 +490,8 @@ class LiveMarketFeed:
             "sparkline": spark_copy,
             "direction": dir_val,
             "timestamp": eff_ts,
-            "provider": provider,
+            "provider": "simulated_stream",
+            "price_status": "SIMULATED",
             "market_open": is_fx_market_open_utc(),
         }
         with self._lock:
@@ -552,7 +569,7 @@ class LiveMarketFeed:
         # Offline / weekend fallback
         with self._lock:
             if cached:
-                return {**cached[1], "stale": True}
+                return {**cached[1], "stale": True, "price_status": "DELAYED"}
         return {
             "symbol": sym,
             "price": None,
@@ -560,6 +577,7 @@ class LiveMarketFeed:
             "ask": None,
             "timestamp": stored_last_ts or int(time.time()),
             "provider": "offline_cache",
+            "price_status": "OFFLINE",
             "market_open": False,
         }
 
@@ -606,6 +624,7 @@ class LiveMarketFeed:
                 "direction": q["direction"],
                 "timestamp": q["timestamp"],
                 "provider": q["provider"],
+                "price_status": q.get("price_status", "OFFLINE"),
                 "market_open": q["market_open"],
             })
         return out

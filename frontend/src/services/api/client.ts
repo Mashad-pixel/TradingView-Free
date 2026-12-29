@@ -45,6 +45,7 @@ import type {
 
 const API_BASE = import.meta.env.VITE_API_BASE || '';
 const TOKEN_KEY = 'replaydesk_auth_token';
+const GUEST_KEY = 'replaydesk_guest_id';
 
 export function getAuthToken(): string | null {
   try {
@@ -63,11 +64,36 @@ export function setAuthToken(token: string | null): void {
   }
 }
 
+export function getOrCreateGuestId(): string {
+  try {
+    const existing = window.localStorage.getItem(GUEST_KEY);
+    if (existing && /^GUEST-[A-Za-z0-9_-]{8,48}$/.test(existing)) {
+      return existing;
+    }
+    const rand =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID().replace(/-/g, '').slice(0, 16)
+        : Math.random().toString(36).slice(2) + Date.now().toString(36);
+    const id = `GUEST-${rand}`;
+    window.localStorage.setItem(GUEST_KEY, id);
+    return id;
+  } catch {
+    return `GUEST-${Date.now().toString(36)}000000`;
+  }
+}
+
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers || {});
   const tok = getAuthToken();
-  if (tok) headers.set('x-auth-token', tok);
+  if (tok) {
+    headers.set('x-auth-token', tok);
+  } else {
+    headers.set('x-guest-id', getOrCreateGuestId());
+  }
   const res = await fetch(`${API_BASE}${path}`, { ...init, headers });
+  if (res.status === 401 && tok && !path.startsWith('/api/auth/')) {
+    setAuthToken(null);
+  }
   if (!res.ok) {
     const body = await res.json().catch(() => ({ detail: res.statusText }));
     throw new Error(body.detail || `HTTP ${res.status}`);

@@ -1,9 +1,11 @@
+import logging
 from typing import Optional
 from fastapi import APIRouter, Header, HTTPException
-from ...core.config import REQUIRE_AUTH
+from ...core import config
 from ...schemas.requests import AuthCredentialsReq
 from ..dependencies import repo
 
+log = logging.getLogger("replaydesk.auth")
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
@@ -17,7 +19,8 @@ def auth_register(req: AuthCredentialsReq):
         msg = str(exc).lower()
         if "unique" in msg or "exists" in msg or "duplicate" in msg:
             raise HTTPException(status_code=409, detail="Username already exists.")
-        raise HTTPException(status_code=500, detail=f"Registration failed: {exc}")
+        log.exception("User registration failed")
+        raise HTTPException(status_code=500, detail="Registration failed due to a server error.")
 
 
 @router.post("/login")
@@ -31,7 +34,7 @@ def auth_login(req: AuthCredentialsReq):
 @router.get("/me")
 def auth_me(x_auth_token: Optional[str] = Header(default=None)):
     user = repo.get_user_by_token(x_auth_token)
-    return {"authenticated": user is not None, "require_auth": REQUIRE_AUTH, "user": user}
+    return {"authenticated": user is not None, "require_auth": config.REQUIRE_AUTH, "user": user}
 
 
 @router.post("/logout")

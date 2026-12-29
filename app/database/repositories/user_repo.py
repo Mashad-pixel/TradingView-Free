@@ -1,8 +1,18 @@
+import re
 import secrets
 from typing import Optional
 from ...core import config
 from ...core.security import generate_token, hash_password, verify_password
 from ..connection import adapt_sql, cutoff_param, db_transaction
+
+_GUEST_ID_RE = re.compile(r"^GUEST-[A-Za-z0-9_-]{8,48}$")
+
+
+def sanitize_guest_id(guest_id: Optional[str]) -> Optional[str]:
+    if not guest_id:
+        return None
+    cleaned = guest_id.strip()
+    return cleaned if _GUEST_ID_RE.match(cleaned) else None
 
 
 class UserRepository:
@@ -25,7 +35,12 @@ class UserRepository:
             cur.execute(adapt_sql("INSERT INTO auth_sessions (token, user_id) VALUES (?, ?)"), (tok, row["user_id"]))
             return {"user_id": row["user_id"], "username": row["username"], "token": tok}
 
-    def resolve_user(self, token: Optional[str], require_auth: bool = False) -> Optional[str]:
+    def resolve_user(
+        self,
+        token: Optional[str],
+        require_auth: bool = False,
+        guest_id: Optional[str] = None,
+    ) -> Optional[str]:
         if token:
             with db_transaction() as cur:
                 cur.execute(
@@ -37,7 +52,12 @@ class UserRepository:
                     return row["user_id"]
             if require_auth:
                 return None
-        return None if require_auth else "default_local_user"
+        if require_auth:
+            return None
+        safe_guest = sanitize_guest_id(guest_id)
+        if safe_guest:
+            return safe_guest
+        return "default_local_user"
 
     def get_user_by_token(self, token: Optional[str]) -> Optional[dict]:
         if not token:

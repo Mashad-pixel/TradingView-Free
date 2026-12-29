@@ -35,9 +35,12 @@ def db_transaction():
     else:
         db_file = Path(config.DB_PATH)
         db_file.parent.mkdir(parents=True, exist_ok=True)
-        conn = sqlite3.connect(db_file)
+        conn = sqlite3.connect(db_file, timeout=10.0)
         conn.row_factory = sqlite3.Row
         try:
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA busy_timeout=10000")
+            conn.execute("PRAGMA foreign_keys=ON")
             cur = conn.cursor()
             yield cur
             conn.commit()
