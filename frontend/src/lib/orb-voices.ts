@@ -27,6 +27,8 @@ export const VOICE_PRESETS: VoicePreset[] = [
     preferredNames: [
       "Microsoft Ryan Online (Natural)",
       "Google UK English Male",
+      "en-gb-x-rjs",
+      "en-gb-x-gbd",
       "Microsoft George",
       "Daniel",
       "Arthur",
@@ -125,7 +127,7 @@ export const VOICE_PRESETS: VoicePreset[] = [
 const MALE_HINTS = [
   "male", "david", "mark", "guy", "george", "daniel", "alex", "arthur", "aaron",
   "fred", "rishi", "ryan", "christopher", "eric", "steffan", "oliver", "james", "liam",
-  "andrew", "brian",
+  "andrew", "brian", "rjs", "gbd",
 ];
 const FEMALE_HINTS = [
   "female", "zira", "aria", "jenny", "hazel", "susan", "samantha", "victoria", "karen",

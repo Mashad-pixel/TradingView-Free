@@ -766,4 +766,55 @@ describe('TradingView 2.0 Voice Assistant', () => {
       symbol: 'SOL/USD',
     });
   });
+
+  it('executes both instrument and timeframe when spoken together and preserves them in multi-step chains', async () => {
+    const ctx = makeContext();
+
+    const combined = await evaluateWebsiteVoiceQuery('switch to gold 15m', ctx);
+    expect(combined.commands).toEqual([
+      { type: 'switch_instrument', symbol: 'XAU/USD' },
+      { type: 'switch_timeframe', timeframe: '15m' },
+    ]);
+
+    const chain = await evaluateWebsiteVoiceQuery('switch to bitcoin 1h and add RSI', ctx);
+    expect(chain.commands).toEqual([
+      { type: 'switch_instrument', symbol: 'BTC/USD' },
+      { type: 'switch_timeframe', timeframe: '1h' },
+      { type: 'add_indicator', name: 'RSI' },
+    ]);
+  });
+
+  it('allows Google Sign-In / Sign-Up without triggering the external-site guardrail', async () => {
+    const ctx = makeContext();
+    const signIn = await evaluateWebsiteVoiceQuery('open Google sign in', ctx);
+    expect(signIn.command).toEqual({ type: 'navigate_halo_subview', subView: 'auth', authMode: 'signin' });
+
+    const signUp = await evaluateWebsiteVoiceQuery('Google sign up', ctx);
+    expect(signUp.command).toEqual({ type: 'navigate_halo_subview', subView: 'auth', authMode: 'signup' });
+  });
+
+  it('supports explicit market orders with instrument names, half-lot sizing, and ASR wake-word variants', async () => {
+    const ctx = makeContext();
+    const mkt = await evaluateWebsiteVoiceQuery('buy gold at market', ctx);
+    expect(mkt.command).toMatchObject({
+      type: 'place_order',
+      symbol: 'XAU/USD',
+      direction: 'LONG',
+      order_type: 'MARKET',
+    });
+
+    const halfLot = await evaluateWebsiteVoiceQuery('sell half a lot of bitcoin', ctx);
+    expect(halfLot.command).toMatchObject({
+      type: 'place_order',
+      symbol: 'BTC/USD',
+      direction: 'SHORT',
+      order_type: 'MARKET',
+      lots: 0.5,
+    });
+
+    expect(parseWakeWord('Hey Jarvish open watchlist')).toEqual({
+      matched: true,
+      remainder: 'open watchlist',
+    });
+  });
 });

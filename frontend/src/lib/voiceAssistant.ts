@@ -160,7 +160,7 @@ const DISMISS_ORB_PHRASE_REGEX =
   /\b(?:hide|close|dismiss|minimize|exit)\s+(?:the\s+|this\s+)?(?:jarvis|orbs?)\b/i;
 
 const WAKE_PHRASE_REGEX =
-  /(?:^|[\s,!.?-]+)(?:(?:hey|hay|hi|hello|okay|ok|yo)[\s,!.?-]+)?(?:jarv(?:is|es|as|iss)|jar\s+vis|orbs?)\b/i;
+  /(?:^|[\s,!.?-]+)(?:(?:hey|hay|hi|hello|okay|ok|yo)[\s,!.?-]+)?(?:jarv(?:is|es|as|iss|ish|us)|jar\s+v(?:is|es)|charvis|orbs?)\b/i;
 
 const WAKE_FILLER_ONLY_REGEX =
   /^(?:[\s,!.?:\-]+)?(?:help(?:\s+me)?(?:\s+out)?|please|now|right\s+now|here|bro|buddy|there|with\s+my\s+work|from\s+my\s+work|with\s+this|with\s+something)?[\s,!.?:\-]*$/i;
@@ -206,18 +206,18 @@ const EXTERNAL_SITE_PATTERNS =
   /\b(youtube|google|gmail|facebook|instagram|tiktok|netflix|amazon|spotify|whatsapp|twitter|reddit|wikipedia|chatgpt|weather|forecast|temperature|recipe|cooking|movie|football|cricket|basketball|president|prime minister|election|joke|poem|horoscope)\b/i;
 
 const INSTRUMENT_ALIASES: { symbol: string; label: string; patterns: RegExp[] }[] = [
-  { symbol: 'XAU/USD', label: 'Gold (XAU/USD)', patterns: [/\bxau\s*\/?\s*usd\b/i, /\bxau\b/i, /\bgold\b/i] },
-  { symbol: 'XAG/USD', label: 'Silver (XAG/USD)', patterns: [/\bxag\s*\/?\s*usd\b/i, /\bxag\b/i, /\bsilver\b/i] },
-  { symbol: 'USOIL', label: 'WTI Crude Oil (USOIL)', patterns: [/\bus\s*oil\b/i, /\busoil\b/i, /\bwti\b/i, /\bcrude(\s+oil)?\b/i, /\boil\b/i] },
-  { symbol: 'EUR/USD', label: 'EUR/USD', patterns: [/\beur\s*\/?\s*usd\b/i, /\beuro\s+dollar\b/i, /\beuro\b/i] },
-  { symbol: 'GBP/USD', label: 'GBP/USD', patterns: [/\bgbp\s*\/?\s*usd\b/i, /\bpound\s+dollar\b/i, /\bbritish\s+pound\b/i, /\bcable\b/i, /\bsterling\b/i] },
+  { symbol: 'XAU/USD', label: 'Gold (XAU/USD)', patterns: [/\bxau\s*\/?\s*usd\b/i, /\bx\s*a\s*u(?:\s*\/?\s*u\s*s\s*d)?\b/i, /\bgold\b/i] },
+  { symbol: 'XAG/USD', label: 'Silver (XAG/USD)', patterns: [/\bxag\s*\/?\s*usd\b/i, /\bx\s*a\s*g(?:\s*\/?\s*u\s*s\s*d)?\b/i, /\bsilver\b/i] },
+  { symbol: 'USOIL', label: 'WTI Crude Oil (USOIL)', patterns: [/\bu\s*s\s*oil\b/i, /\busoil\b/i, /\bwti\b/i, /\bcrude(\s+oil)?\b/i, /\boil\b/i] },
+  { symbol: 'EUR/USD', label: 'EUR/USD', patterns: [/\beur\s*\/?\s*usd\b/i, /\beuro\s*\/?\s*(?:usd|dollar)\b/i, /\beuro\b/i] },
+  { symbol: 'GBP/USD', label: 'GBP/USD', patterns: [/\bgbp\s*\/?\s*usd\b/i, /\bpound\s*\/?\s*(?:usd|dollar)\b/i, /\bbritish\s+pound\b/i, /\bcable\b/i, /\bsterling\b/i] },
   { symbol: 'USD/JPY', label: 'USD/JPY', patterns: [/\busd\s*\/?\s*jpy\b/i, /\bdollar\s+yen\b/i, /\byen\b/i] },
   { symbol: 'USD/CHF', label: 'USD/CHF', patterns: [/\busd\s*\/?\s*chf\b/i, /\bdollar\s+swiss\b/i, /\bswiss\s+franc\b/i, /\bswissy\b/i] },
   { symbol: 'AUD/USD', label: 'AUD/USD', patterns: [/\baud\s*\/?\s*usd\b/i, /\baussie(\s+dollar)?\b/i] },
   { symbol: 'NZD/USD', label: 'NZD/USD', patterns: [/\bnzd\s*\/?\s*usd\b/i, /\bkiwi(\s+dollar)?\b/i] },
   { symbol: 'USD/INR', label: 'USD/INR', patterns: [/\busd\s*\/?\s*inr\b/i, /\bdollar\s+rupee\b/i, /\brupee\b/i] },
   { symbol: 'NAS100', label: 'Nasdaq 100 (NAS100)', patterns: [/\bnas\s*100\b/i, /\bnasdaq(\s*100)?\b/i, /\bndx\b/i, /\bus\s*100\b/i, /\btech\s*100\b/i] },
-  { symbol: 'BTC/USD', label: 'Bitcoin (BTC/USD)', patterns: [/\bbtc\s*\/?\s*usd\b/i, /\bbtc\b/i, /\bbitcoin\b/i] },
+  { symbol: 'BTC/USD', label: 'Bitcoin (BTC/USD)', patterns: [/\bbtc\s*\/?\s*usd\b/i, /\bbtc\b/i, /\bbit\s*coin\b/i] },
   { symbol: 'ETH/USD', label: 'Ethereum (ETH/USD)', patterns: [/\beth\s*\/?\s*usd\b/i, /\beth\b/i, /\bethereum\b/i] },
   { symbol: 'SOL/USD', label: 'Solana (SOL/USD)', patterns: [/\bsol\s*\/?\s*usd\b/i, /\bsol\b/i, /\bsolana\b/i] },
 ];
@@ -464,11 +464,20 @@ export function parseTradeOrderCommand(
 
   const stopLoss = slMatch ? parseNumberToken(slMatch[1]) : null;
   const takeProfit = tpMatch ? parseNumberToken(tpMatch[1]) : null;
-  const lots = lotMatch ? parseNumberToken(lotMatch[1]) : null;
-  const margin = !lotMatch && marginMatch ? parseNumberToken(marginMatch[1]) : null;
+  const halfLot = /\bhalf\s+(?:a\s+)?lot\b/i.test(q) ? 0.5 : null;
+  const lots = lotMatch ? parseNumberToken(lotMatch[1]) : halfLot;
+  const margin = !lots && marginMatch ? parseNumberToken(marginMatch[1]) : null;
+  const explicitMarketWithInst =
+    matchInstrument(q) !== null &&
+    /\b(?:at\s+market|market\s+(?:order|buy|sell)|right\s+now|now)\b/i.test(q);
 
   const hasOrderDetails =
-    triggerPrice !== null || stopLoss !== null || takeProfit !== null || lots !== null;
+    triggerPrice !== null ||
+    stopLoss !== null ||
+    takeProfit !== null ||
+    lots !== null ||
+    margin !== null ||
+    explicitMarketWithInst;
   if (!hasOrderDetails) return null;
 
   const direction: 'LONG' | 'SHORT' = isBuy && !isSell ? 'LONG' : isSell && !isBuy ? 'SHORT' : 'LONG';
@@ -561,6 +570,65 @@ export function polishNoteGrammar(raw: string): string {
 
   if (!/[.!?]$/.test(s)) s += '.';
   return s;
+}
+
+function parseNewsOrdinalIndex(q: string): { index: number; isLast: boolean; label: string } | null {
+  if (/\b(last|oldest|final)\s+(?:news|headline|story|article|item|one)\b/i.test(q)) {
+    return { index: -1, isLast: true, label: 'last' };
+  }
+
+  const wordMap: Record<string, number> = {
+    first: 1,
+    one: 1,
+    second: 2,
+    two: 2,
+    third: 3,
+    three: 3,
+    fourth: 4,
+    forth: 4,
+    four: 4,
+    fifth: 5,
+    five: 5,
+    sixth: 6,
+    six: 6,
+    seventh: 7,
+    seven: 7,
+    eighth: 8,
+    eight: 8,
+    ninth: 9,
+    nine: 9,
+    tenth: 10,
+    ten: 10,
+    eleventh: 11,
+    twelfth: 12,
+    thirteenth: 13,
+    fourteenth: 14,
+    fifteenth: 15,
+  };
+
+  // Matches: "4th news", "fourth headline", "second one", "3rd story"
+  const ordMatch = q.match(
+    /\b(first|second|third|fourth|forth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|\d+(?:st|nd|rd|th))\b/i
+  );
+  if (ordMatch) {
+    const token = ordMatch[1].toLowerCase();
+    const num = wordMap[token] ?? parseInt(token, 10);
+    if (Number.isFinite(num) && num >= 1) {
+      return { index: num - 1, isLast: false, label: ordMatch[1].toLowerCase() };
+    }
+  }
+
+  // Matches: "news number 4", "headline #4", "read news 4", "item 4"
+  const numMatch = q.match(/\b(?:news|headline|story|article|item|number|no\.?)\s*#?\s*(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b/i);
+  if (numMatch) {
+    const token = numMatch[1].toLowerCase();
+    const num = wordMap[token] ?? parseInt(token, 10);
+    if (Number.isFinite(num) && num >= 1) {
+      return { index: num - 1, isLast: false, label: `#${num}` };
+    }
+  }
+
+  return null;
 }
 
 async function evaluateSingleStep(
@@ -1093,7 +1161,9 @@ async function evaluateSingleStep(
   }
 
   // 2. Strict guardrail against external websites / non-TradingView 2.0 general world queries
-  if (EXTERNAL_SITE_PATTERNS.test(q)) {
+  // Exempt TradingView 2.0's own Google Sign-In / Sign-Up flows before checking EXTERNAL_SITE_PATTERNS
+  const isGoogleAuthFlow = /\bgoogle\s+(?:sign\s*(?:in|up)|log\s*(?:in|out)|auth|account)\b/i.test(q) || /\b(?:sign\s*(?:in|up)|log\s*in)\s+(?:with\s+)?google\b/i.test(q);
+  if (!isGoogleAuthFlow && EXTERNAL_SITE_PATTERNS.test(q)) {
     return {
       action: 'answer',
       reply: WEBSITE_ONLY_REFUSAL,
@@ -1321,7 +1391,7 @@ async function evaluateSingleStep(
       action: 'navigate',
       path: '/watchlist',
       command: { type: 'navigate_view', view: 'watchlist' },
-      reply: `Opening Watchlist with ${ctx.instruments.length || 10} live streaming markets.${breadth}`,
+      reply: `Opening Watchlist with ${ctx.instruments.length || 14} live streaming markets.${breadth}`,
     };
   }
 
@@ -1472,65 +1542,6 @@ async function evaluateSingleStep(
     };
   }
 
-function parseNewsOrdinalIndex(q: string): { index: number; isLast: boolean; label: string } | null {
-  if (/\b(last|oldest|final)\s+(?:news|headline|story|article|item|one)\b/i.test(q)) {
-    return { index: -1, isLast: true, label: 'last' };
-  }
-
-  const wordMap: Record<string, number> = {
-    first: 1,
-    one: 1,
-    second: 2,
-    two: 2,
-    third: 3,
-    three: 3,
-    fourth: 4,
-    forth: 4,
-    four: 4,
-    fifth: 5,
-    five: 5,
-    sixth: 6,
-    six: 6,
-    seventh: 7,
-    seven: 7,
-    eighth: 8,
-    eight: 8,
-    ninth: 9,
-    nine: 9,
-    tenth: 10,
-    ten: 10,
-    eleventh: 11,
-    twelfth: 12,
-    thirteenth: 13,
-    fourteenth: 14,
-    fifteenth: 15,
-  };
-
-  // Matches: "4th news", "fourth headline", "second one", "3rd story"
-  const ordMatch = q.match(
-    /\b(first|second|third|fourth|forth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|\d+(?:st|nd|rd|th))\b/i
-  );
-  if (ordMatch) {
-    const token = ordMatch[1].toLowerCase();
-    const num = wordMap[token] ?? parseInt(token, 10);
-    if (Number.isFinite(num) && num >= 1) {
-      return { index: num - 1, isLast: false, label: ordMatch[1].toLowerCase() };
-    }
-  }
-
-  // Matches: "news number 4", "headline #4", "read news 4", "item 4"
-  const numMatch = q.match(/\b(?:news|headline|story|article|item|number|no\.?)\s*#?\s*(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b/i);
-  if (numMatch) {
-    const token = numMatch[1].toLowerCase();
-    const num = wordMap[token] ?? parseInt(token, 10);
-    if (Number.isFinite(num) && num >= 1) {
-      return { index: num - 1, isLast: false, label: `#${num}` };
-    }
-  }
-
-  return null;
-}
-
   // Live / Today's trading news ("open news", "latest news", "gold news", "read me the fourth news", "read me top five newses", "read me the fifth article")
   if (/\b(news(?:es)?|headlines?|articles?|stor(?:y|ies)|updates?\s+on\s+(?:the\s+)?market|what'?s\s+happening\s+in\s+(?:the\s+)?market)\b/i.test(q)) {
     const matchedSym = matchInstrument(q);
@@ -1637,7 +1648,7 @@ function parseNewsOrdinalIndex(q: string): { index: number; isLast: boolean; lab
         action: 'navigate',
         path: '/watchlist',
         command: { type: 'navigate_view', view: 'watchlist' },
-        reply: 'Opening the live Watchlist so you can see all 10 markets streaming in real time.',
+        reply: 'Opening the live Watchlist so you can see all 14 markets streaming in real time.',
       };
     }
     const sorted = [...tickers].sort((a, b) => b.change_pct - a.change_pct);
@@ -1984,7 +1995,21 @@ function parseNewsOrdinalIndex(q: string): { index: number; isLast: boolean; lab
     };
   }
 
-  if (matchedInst && (hasNavVerb || matchedTf !== null || q.length <= 28)) {
+  if (matchedInst && matchedTf !== null) {
+    return {
+      action: 'navigate',
+      path: '/chart',
+      commands: [
+        { type: 'switch_instrument', symbol: matchedInst.symbol },
+        { type: 'switch_timeframe', timeframe: matchedTf },
+      ],
+      command: { type: 'switch_timeframe', timeframe: matchedTf },
+      stepCount: 2,
+      reply: `Switching chart to ${matchedInst.label} on the ${matchedTf} timeframe.`,
+    };
+  }
+
+  if (matchedInst && (hasNavVerb || q.length <= 28)) {
     return {
       action: 'navigate',
       path: '/chart',
@@ -2026,10 +2051,10 @@ function parseNewsOrdinalIndex(q: string): { index: number; isLast: boolean; lab
     const list =
       ctx.instruments.length > 0
         ? ctx.instruments.map((i) => i.symbol).join(', ')
-        : 'XAU/USD, XAG/USD, USOIL, EUR/USD, GBP/USD, USD/JPY, USD/CHF, AUD/USD, NZD/USD, and USD/INR';
+        : 'BTC/USD, ETH/USD, SOL/USD, NAS100, XAU/USD, XAG/USD, USOIL, EUR/USD, GBP/USD, USD/JPY, USD/CHF, AUD/USD, NZD/USD, and USD/INR';
     return {
       action: 'answer',
-      reply: `TradingView 2.0 includes ${ctx.instruments.length || 10} markets: ${list}. Say "switch to Gold" or "open Watchlist" to explore them.`,
+      reply: `TradingView 2.0 includes ${ctx.instruments.length || 14} markets: ${list}. Say "switch to Gold" or "open Watchlist" to explore them.`,
     };
   }
 
@@ -2194,14 +2219,21 @@ export async function evaluateWebsiteVoiceQuery(
 
   const commands: VoiceWebsiteCommand[] = [];
   for (const d of done) {
-    const cmd = d.result.command;
-    if (!cmd || cmd.type === 'dismiss_orb') continue;
-    const prev = commands[commands.length - 1];
-    // Deduplicate back-to-back identical view navigations (e.g. "open news, read fifth article")
-    if (prev && prev.type === 'navigate_view' && cmd.type === 'navigate_view' && prev.view === cmd.view) {
-      continue;
+    const stepCmds =
+      d.result.commands && d.result.commands.length > 0
+        ? d.result.commands
+        : d.result.command
+        ? [d.result.command]
+        : [];
+    for (const cmd of stepCmds) {
+      if (!cmd || cmd.type === 'dismiss_orb') continue;
+      const prev = commands[commands.length - 1];
+      // Deduplicate back-to-back identical view navigations (e.g. "open news, read fifth article")
+      if (prev && prev.type === 'navigate_view' && cmd.type === 'navigate_view' && prev.view === cmd.view) {
+        continue;
+      }
+      commands.push(cmd);
     }
-    commands.push(cmd);
   }
 
   const spoken: string[] = [];

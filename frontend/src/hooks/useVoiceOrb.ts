@@ -47,6 +47,39 @@ type AfterSpeakAction = "standby" | "listen_command" | "dismiss";
 
 const MIC_PERMISSION_STORAGE_KEY = "replaydesk_orb_mic_granted";
 
+function isMobileDevice(): boolean {
+  if (typeof window === "undefined" || typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  if (/Android|iPhone|iPad|iPod|Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i.test(ua)) return true;
+  if (typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches) return true;
+  return false;
+}
+
+/**
+ * Joins SpeechRecognition results cleanly without Android Chrome's duplicate-segment bug
+ * (where consecutive results repeat prefixes like "open" -> "open gold" -> "open gold").
+ */
+function mergeSpeechResults(results: ArrayLike<SpeechRecognitionResultLike>): string {
+  const parts: string[] = [];
+  for (let i = 0; i < results.length; i++) {
+    const seg = (results[i]?.[0]?.transcript ?? "").replace(/\s+/g, " ").trim();
+    if (!seg) continue;
+    const prev = parts[parts.length - 1];
+    if (prev) {
+      const prevLow = prev.toLowerCase();
+      const segLow = seg.toLowerCase();
+      if (segLow === prevLow) continue;
+      if (segLow.startsWith(prevLow)) {
+        parts[parts.length - 1] = seg;
+        continue;
+      }
+      if (prevLow.endsWith(segLow)) continue;
+    }
+    parts.push(seg);
+  }
+  return parts.join(" ").replace(/\s+/g, " ").trim();
+}
+
 function describeSpeechNetworkProblem(): string {
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     return "You appear to be offline. Voice recognition needs an internet connection. You can type a command instead and I'll still answer in voice.";
@@ -142,6 +175,8 @@ export function useVoiceOrb(options: {
 
   const latestTranscriptRef = useRef<string>("");
   const handledFinalRef = useRef<boolean>(false);
+  const speechActivityUntilRef = useRef<number>(0);
+  const speechUnlockedRef = useRef<boolean>(false);
 
   const voiceMapRef = useRef<Partial<Record<VoicePresetId, SpeechSynthesisVoice>>>({});
   const voiceIdRef = useRef<VoicePresetId>(voiceId);
@@ -166,11 +201,46 @@ export function useVoiceOrb(options: {
 
   const stopAudioMeter = useCallback(() => {
     cancelAnimationFrame(rafRef.current);
+    rafRef.current = 0;
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
     audioCtxRef.current?.close().catch(() => {});
     audioCtxRef.current = null;
     setInputVol(0);
+  }, []);
+
+  const startListeningWave = useCallback(() => {
+    cancelAnimationFrame(rafRef.current);
+    const animate = (t: number) => {
+      if (!mountedRef.current || modeRef.current !== "command_listening") {
+        setInputVol(0);
+        rafRef.current = 0;
+        return;
+      }
+      const speakingNow = Date.now() < speechActivityUntilRef.current;
+      const base = speakingNow ? 0.62 : 0.22;
+      const swing = speakingNow ? 0.28 : 0.1;
+      setInputVol(base + swing * Math.abs(Math.sin(t * (speakingNow ? 0.012 : 0.0045))));
+      rafRef.current = requestAnimationFrame(animate);
+    };
+    rafRef.current = requestAnimationFrame(animate);
+  }, []);
+
+  // Unlock iOS/Android Safari speechSynthesis on first user tap/gesture
+  const unlockSpeech = useCallback(() => {
+    if (speechUnlockedRef.current) return;
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    speechUnlockedRef.current = true;
+    try {
+      if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+      if (isMobileDevice() && !window.speechSynthesis.speaking) {
+        const silent = new SpeechSynthesisUtterance("");
+        silent.volume = 0;
+        window.speechSynthesis.speak(silent);
+      }
+    } catch {
+      // ignore
+    }
   }, []);
 
   const clearSilenceTimer = useCallback(() => {
@@ -376,8 +446,14 @@ export function useVoiceOrb(options: {
           };
         }
         if (idx === chunks.length - 1) u.onend = settle;
-        u.onerror = () => {
-          if (idx === chunks.length - 1) settle();
+        u.onerror = (ev) => {
+          const errName = (ev as { error?: string } | undefined)?.error;
+          if (errName === "canceled" || errName === "interrupted") {
+            if (idx === chunks.length - 1) settle();
+            return;
+          }
+          // Fatal TTS error (e.g. mobile audio blocked) — settle immediately instead of hanging
+          settle();
         };
         return u;
       });
@@ -390,6 +466,8 @@ export function useVoiceOrb(options: {
       speakWatchdogRef.current = window.setTimeout(settle, maxSpeechMs);
 
       const startBargeInListener = () => {
+        // Mobile browsers share one audio session: starting SpeechRecognition during TTS kills voice playback
+        if (isMobileDevice()) return;
         const Ctor = getSpeechRecognitionCtor();
         if (!Ctor || micPermissionRef.current !== "granted") return;
         try {
@@ -599,12 +677,15 @@ export function useVoiceOrb(options: {
     modeRef.current = "command_listening";
     setTranscript("");
     setListening(true);
+    startListeningWave();
 
+    const mobile = isMobileDevice();
     const rec = new SR();
     recognitionRef.current = rec;
     rec.lang = "en-US";
     rec.interimResults = true;
-    rec.continuous = true;
+    // Android Chrome duplicates segments & stalls with continuous=true; single-utterance mode is far cleaner on mobile
+    rec.continuous = !mobile;
 
     const scheduleSubmitAfterSilence = (spokenText: string, hasFinal: boolean) => {
       clearSilenceTimer();
@@ -612,8 +693,8 @@ export function useVoiceOrb(options: {
         /\b(?:open|go|go\s+to|switch|switch\s+to|change|change\s+(?:my|the)|update|set|search|search\s+for|find|read|read\s+(?:me|the)|click|press|tap|buy|sell|zoom|scroll|write|save|from|and|then|to|for|the|my|a|an|with|at|when|it)$/i.test(
           spokenText.trim()
         );
-      // Crisp 750ms after a final complete phrase; 1600ms if pausing on a lead-in word
-      const delayMs = endsIncomplete ? 1600 : hasFinal ? 750 : 1100;
+      // Snappy 380ms after a final complete phrase; 850ms interim; 1450ms if pausing on a lead-in word
+      const delayMs = endsIncomplete ? 1450 : hasFinal ? 380 : 850;
       silenceTimerRef.current = window.setTimeout(() => {
         silenceTimerRef.current = 0;
         const pending = latestTranscriptRef.current.trim();
@@ -633,10 +714,10 @@ export function useVoiceOrb(options: {
 
     rec.onresult = (ev: SpeechRecognitionEventLike) => {
       if (handledFinalRef.current) return;
-      const results = Array.from(ev.results);
-      const text = results.map((r) => r[0]?.transcript ?? "").join(" ").replace(/\s+/g, " ").trim();
-      const last = results[results.length - 1];
+      const text = mergeSpeechResults(ev.results);
+      const last = ev.results[ev.results.length - 1];
       latestTranscriptRef.current = text;
+      speechActivityUntilRef.current = Date.now() + 650;
       setTranscript(text);
       if (networkFailRef.current > 0) {
         networkFailRef.current = 0;
@@ -672,6 +753,10 @@ export function useVoiceOrb(options: {
         }
         return;
       }
+      if (ev?.error === "no-speech" && orbVisibleRef.current) {
+        // Stay ready in command mode — onend will smoothly re-arm if orb is still open
+        return;
+      }
       if (ev?.error && ev.error !== "no-speech" && ev.error !== "aborted") {
         setMicError(`Voice recognition paused (${ev.error}). Tap the orb or say "${WAKE_WORD_DISPLAY}".`);
       }
@@ -704,7 +789,7 @@ export function useVoiceOrb(options: {
     } catch {
       stopMic(true);
     }
-  }, [clearSilenceTimer, stopActiveRecognition, stopAudioMeter, stopMic, stopSpeaking, submitQuery]);
+  }, [clearSilenceTimer, startListeningWave, stopActiveRecognition, stopAudioMeter, stopMic, stopSpeaking, submitQuery]);
 
   startCommandListeningRef.current = startCommandListening;
 
@@ -793,12 +878,12 @@ export function useVoiceOrb(options: {
         if (latestSegment?.isFinal) {
           handleFinalWake(parsed.remainder, combined);
         } else {
-          // Give full 1100ms settle window when user is speaking a command right after "Jarvis"
-          // so sentences like "Hey Jarvis, buy gold at 3500..." are never truncated at 420ms.
+          // Give 850ms settle window when user is speaking a command right after "Jarvis"
+          // so sentences like "Hey Jarvis, buy gold at 3500..." stay intact while remaining snappy.
           clearInterimTimer();
           const capturedRemainder = parsed.remainder;
           const capturedRaw = combined;
-          const settleMs = capturedRemainder.length > 0 ? 1100 : 420;
+          const settleMs = capturedRemainder.length > 0 ? 850 : 350;
           wakeInterimTimer = window.setTimeout(() => {
             handleFinalWake(capturedRemainder, capturedRaw);
           }, settleMs);
@@ -931,6 +1016,7 @@ export function useVoiceOrb(options: {
   }, [scheduleWakeStandby]);
 
   const startListening = useCallback(async () => {
+    unlockSpeech();
     if (listening) {
       stopMic(true);
       return;
@@ -938,16 +1024,17 @@ export function useVoiceOrb(options: {
     networkFailRef.current = 0;
     setSpeechUnavailable(false);
     await startCommandListening();
-  }, [listening, startCommandListening, stopMic]);
+  }, [listening, startCommandListening, stopMic, unlockSpeech]);
 
   const summonOrb = useCallback(
     async (listenImmediately = true) => {
+      unlockSpeech();
       setOrbVisible(true);
       if (listenImmediately && micPermissionRef.current === "granted" && getSpeechRecognitionCtor() !== null) {
         await startCommandListening();
       }
     },
-    [startCommandListening]
+    [startCommandListening, unlockSpeech]
   );
 
   const dismissOrb = useCallback(() => {
@@ -1063,7 +1150,10 @@ export function useVoiceOrb(options: {
       voiceMapRef.current = assignDistinctVoices();
     };
     load();
-    window.speechSynthesis.onvoiceschanged = load;
+    window.speechSynthesis.addEventListener?.("voiceschanged", load);
+    return () => {
+      window.speechSynthesis.removeEventListener?.("voiceschanged", load);
+    };
   }, []);
 
   useEffect(() => {
@@ -1138,5 +1228,6 @@ export function useVoiceOrb(options: {
     stopSpeaking,
     submitQuery,
     speak,
+    unlockSpeech,
   };
 }
